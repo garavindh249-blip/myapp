@@ -1,0 +1,16 @@
+﻿[+1.7s]    [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+[+1.7s]    [console.error] Failed to load resource: the server responded with a status of 404 (Not Found)
+FAIL - Payment flow reached a terminal state (page.waitForSelector: Timeout 180000ms exceeded.
+Call log:
+[2m  - waiting for locator('flt-semantics-placeholder') to be visible[22m
+)
+[+185.7s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-99-failure.png
+[+186.3s]    [visible] []
+[+186.3s] 
+==== UPI PAY CHECKS: 0/1 passed ====
+[+186.3s]    create-order statuses=[] verify statuses=[]
+[+186.3s]    razorpay api requests=[]
+[+186.3s]   FAIL  Payment flow reached a terminal state :: page.waitForSelector: Timeout 180000ms exceeded.
+Call log:
+[2m  - waiting for locator('flt-semantics-placeholder') to be visible[22m
+

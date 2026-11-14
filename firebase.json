@@ -1,0 +1,37 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "student-project-app-4827",
+          "appId": "1:761172109014:android:670f9126dcbeb118fe8b77",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "student-project-app-4827",
+          "configurations": {
+            "android": "1:761172109014:android: 670f9126dcbeb118fe8b77",
+            "web": "1:761172109014:web:ef531884e9bd9395fe8b77"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "docs",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*.md"
+    ],
+    "cleanUrls": false,
+    "trailingSlash": false
+  }
+}

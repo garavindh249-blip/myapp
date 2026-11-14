@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Splash background (Step 9).
+
+  Was plain white, which flashed white before the indigo app appeared. Now it
+  is the same indigo as AppTheme.primary, the launcher icon and
+  web/manifest.json, so launch reads as one continuous screen.
+
+  Android 12+ replaces this with the system splash screen, which takes its
+  colour from `windowSplashScreenBackground` in values-v31/styles.xml.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+
+    <!-- The launcher glyph, centred, for pre-Android-12 devices. -->
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/ic_launcher_foreground" />
+    </item>
+</layer-list>

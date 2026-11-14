@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      CHANGE (Step 9): Android 12+ (API 31) draws its OWN system splash screen
+      and ignores windowBackground. Without these values the launch flashes the
+      default white window before the app appears, which is exactly what the
+      indigo launch_background.xml was fixing for older devices.
+
+      The icon here must be a drawable WITHOUT its own background layer, or the
+      system applies the background twice. ic_launcher_foreground is that layer.
+    -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_background</item>
+    </style>
+</resources>

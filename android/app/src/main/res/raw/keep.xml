@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resource-shrinking keep rules for the release build (Step 10).
+
+  WHY THIS FILE IS NEEDED
+
+  `isShrinkResources = true` lets AGP delete any resource it cannot see
+  referenced. Two of ours are referenced ONLY BY NAME, never by a real
+  @drawable/... reference in code, so the shrinker cannot prove they are
+  needed and would delete them.
+
+  The symptom is subtle and release-only: the app builds, runs, chat and push
+  all work, and then a system-drawn notification silently falls back to a blank
+  or default icon.
+
+  1. @drawable/ic_stat_notification
+     Referenced from AndroidManifest.xml as
+       android:resource="@drawable/ic_stat_notification"
+     and from Dart as a STRING in
+       AndroidInitializationSettings('@drawable/ic_stat_notification')
+     The Dart reference is a string literal, so no static analysis can connect
+     it to the file.
+
+  2. @drawable/ic_launcher_foreground
+     Referenced from values-v31/styles.xml as
+       android:windowSplashScreenAnimatedIcon
+     which is a theme attribute, and from launch_background.xml by name.
+
+  3. The launcher icons and both notification colours, reached only through the
+     manifest's android:icon and the theme attributes.
+
+  NOTE: a double hyphen is not permitted inside an XML comment. The first
+  version of this file used decorative separator lines and R8 rejected it at
+  parse time, which failed the whole release build with a message that pointed
+  straight at this file.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_notification,@drawable/ic_launcher_foreground,@drawable/ic_launcher_monochrome,@mipmap/ic_launcher,@mipmap/ic_launcher_round,@mipmap/ic_notification,@color/notification_accent,@color/splash_background,@color/ic_launcher_background" />

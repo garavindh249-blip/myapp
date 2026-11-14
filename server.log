@@ -1,0 +1,13 @@
+127.0.0.1 - - [04/Nov/2026 23:04:18] "HEAD / HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:04:39] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:04:39] "GET /flutter_bootstrap.js HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:04:39] "GET /main.dart.js HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:00] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:01] "GET /flutter_bootstrap.js HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:01] "GET /main.dart.js HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:01] "GET /assets/FontManifest.json HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:01] "GET /assets/fonts/MaterialIcons-Regular.otf HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:01] "GET /assets/packages/cupertino_icons/assets/CupertinoIcons.ttf HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:02] "GET /assets/AssetManifest.bin.json HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:03] "GET /assets/assets/app.png HTTP/1.1" 200 -
+127.0.0.1 - - [04/Nov/2026 23:05:03] "GET /assets/assets/images/campus_bg.jpg HTTP/1.1" 200 -

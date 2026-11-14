@@ -1,0 +1,62 @@
+﻿[+7.3s]    [click] Skip login
+[+10.3s]    [click] Collection
+[+11.0s]    [click] Buy for "Buy
+Blood Donation Management Website
+Γé╣1,500"
+[+14.2s]    [click] Pay to Claim
+[+14.4s]    [req] POST razorpay-create-order body={"projectId": "2flO5UXTPQoOs4nlS4o4"}
+[+16.5s]    [res] 200 razorpay-create-order body={"orderId":"order_ToRLT6BUoa55TQ","amountPaise":150000,"currency":"INR","projectId":"2flO5UXTPQoOs4nlS4o4","projectTitle":"Blood Donation Management Website","keyId":"rzp_test_TmzmcqpZUIfOm6","prefillName":"","prefillEmail":"","testMode":true}
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+20.1s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+23.3s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-01-checkout-open.png
+PASS - Razorpay checkout frame is live (real iframe, not chrome-error)
+[+58.3s]    [pay] contact 8123456789 accepted
+PASS - Razorpay accepted a contact number
+[+58.5s]    [pay] NEW PAGE/TAB opened: about:blank
+[+58.6s]    [pay] clicked netbanking tile
+[+72.3s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-02-method.png
+[+72.3s]    [pay] after netbanking method: S Student Project Price Summary Γé╣ 0 1 2 3 4 5 6 7 8 9 0 , 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 Using as +91 81234 56789 Payment Options Recommended Canara Bank Netbanking All Payment Options Cards Netbanking Wallet Secured by ΓÇó Account & Terms Γé╣ 0 1 2 3 4 5 6 7 8 9 0 , 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 View Details Continue Processing yo
+[+80.3s]    [pay] extra Continue on options screen (1)
+[+90.8s]    [pay] extra Continue on options screen (2)
+[+101.4s]    [pay] extra Continue on options screen (3)
+[+111.9s]    [pay] extra Continue on options screen (4)
+[+117.2s]    [pay] clicked (button:has-text("Success"))
+[+127.5s]    [req] POST razorpay-verify-payment body={"razorpayOrderId": "order_ToRLT6BUoa55TQ", "razorpayPaymentId": "pay_ToRMG1yhLQeaZi", "razorpaySignature": "dee3574abb092013513db180fba4ea516fb12d627498ec63e1f27d8ae29a3900"}
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+127.5s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+129.7s]    [res] 200 razorpay-verify-payment body={"verified":true,"alreadyVerified":false,"projectId":"2flO5UXTPQoOs4nlS4o4","projectTitle":"Blood Donation Management Website","amountPaise":150000,"currency":"INR"}
+PASS - App shows server-verified success (Congratulations / Download Project)
+[+131.3s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-06-unlocked.png
+[+131.3s]    [pay] visible after payment: ["Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management WebsiteLaterDownload Project","Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management WebsiteLaterDownload Project\nAlert","Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management Website","Congratulations!","You got the project.","Paid Γé╣1500 (test payment)","Blood Donation Management Website","Later","Download Project"]
+[+131.3s]    [pay] clicking Download node leaf=true at 284,568
+[+131.3s]    [click] Download Project
+[+135.4s]    [pay] after download click: ["Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management WebsiteDownloading your project...LaterDownload Project","Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management WebsiteDownloading your project...LaterDownload Project\nAlert","Congratulations!You got the project.Paid Γé╣1500 (test payment)Blood Donation Management WebsiteDownloading your project...","Congratulations!","You got the project.","Paid Γé╣1500 (test payment)","Blood Donation Management Website","Downloading your project...","Later","Download Project"]
+[+135.5s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-07-after-download.png
+[+136.4s]    [res] 200 project-download ct=application/octet-stream len=20613904
+[+145.0s]    [net] project-download FAILED net::ERR_ABORTED
+[+145.1s]    [download] event: index.zip
+PASS - Download Project produced a file download
+PASS - Downloaded file is a .zip archive (index.zip)
+PASS - Downloaded ZIP is non-empty (20613904 bytes)
+[+145.4s] 
+==== UPI PAY CHECKS: 6/6 passed ====
+[+145.4s]    create-order statuses=[200] verify statuses=[200]
+[+145.4s]    razorpay api requests=["GET /v1/checkout/public","POST /v2/standard_checkout/preferences","POST /v1/standard_checkout/checkout/prefill/encrypt","GET /v1/standard_checkout/checkout/preferred_methods","POST /v1/standard_checkout/consents","POST /v1/standard_checkout/payments/create/ajax"]
+[+145.4s]   PASS  Razorpay checkout frame is live (real iframe, not chrome-error)
+[+145.4s]   PASS  Razorpay accepted a contact number
+[+145.4s]   PASS  App shows server-verified success (Congratulations / Download Project)
+[+145.4s]   PASS  Download Project produced a file download
+[+145.4s]   PASS  Downloaded file is a .zip archive :: index.zip
+[+145.4s]   PASS  Downloaded ZIP is non-empty :: 20613904 bytes

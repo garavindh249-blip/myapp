@@ -1,0 +1,250 @@
+﻿Launching lib\main.dart on sdk gphone64 x86 64 in debug mode...
+Running Gradle task 'assembleDebug'...                            323.8s
+ΓêÜ Built build\app\outputs\flutter-apk\app-debug.apk
+Installing build\app\outputs\flutter-apk\app-debug.apk...          38.1s
+D/FlutterJNI(25521): Beginning load of flutter...
+D/FlutterJNI(25521): flutter (null) was loaded normally!
+I/flutter (25521): [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+Syncing files to device sdk gphone64 x86 64...                  
+W/ntproject.myapp(25521): Verification of void io.flutter.embedding.engine.FlutterEngineGroup$1.<init>(io.flutter.embedding.engine.FlutterEngineGroup, io.flutter.embedding.engine.FlutterEngine) took 222.453ms (35.96 bytecodes/s) (0B arena alloc)
+D/FLTFireContextHolder(25521): received application context.
+D/nativeloader(25521): Load /data/app/~~zUUsu8uocQt3jEvKKdenuA==/com.studentproject.myapp-vfZWl8RI4dGlBD5_uQc9Uw==/base.apk!/lib/x86_64/libdartjni.so using class loader ns clns-9 (caller=/data/app/~~zUUsu8uocQt3jEvKKdenuA==/com.studentproject.myapp-vfZWl8RI4dGlBD5_uQc9Uw==/base.apk!classes11.dex): ok
+W/ntproject.myapp(25521): Verification of java.lang.Object io.flutter.plugins.webviewflutter.AndroidWebkitLibraryPigeonInstanceManager.remove(long) took 3.350s (8.36 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void io.flutter.plugins.webviewflutter.AndroidWebkitLibraryPigeonProxyApiBaseCodec.writeValue(java.io.ByteArrayOutputStream, java.lang.Object) took 215.549ms (4152.17 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): JNI critical lock held for 71.370ms on Thread[1,tid=25521,Runnable,Thread*=0x75631d89a7b0,peer=0x72d76e80,"main"]
+I/ntproject.myapp(25521): hiddenapi: Accessing hidden method Landroid/view/accessibility/AccessibilityNodeInfo;->getSourceNodeId()J (runtime_flags=0, domain=platform, api=unsupported,test-api) from Lio/flutter/view/AccessibilityViewEmbedder$ReflectionAccessors; (domain=app) using reflection: allowed
+I/ntproject.myapp(25521): hiddenapi: Accessing hidden method Landroid/view/accessibility/AccessibilityRecord;->getSourceNodeId()J (runtime_flags=0, domain=platform, api=unsupported) from Lio/flutter/view/AccessibilityViewEmbedder$ReflectionAccessors; (domain=app) using reflection: allowed
+I/ntproject.myapp(25521): hiddenapi: Accessing hidden field Landroid/view/accessibility/AccessibilityNodeInfo;->mChildNodeIds:Landroid/util/LongArray; (runtime_flags=0, domain=platform, api=unsupported) from Lio/flutter/view/AccessibilityViewEmbedder$ReflectionAccessors; (domain=app) using reflection: allowed
+I/ntproject.myapp(25521): hiddenapi: Accessing hidden method Landroid/util/LongArray;->get(I)J (runtime_flags=0, domain=platform, api=unsupported) from Lio/flutter/view/AccessibilityViewEmbedder$ReflectionAccessors; (domain=app) using reflection: allowed
+D/FlutterRenderer(25521): Width is zero. 0,0
+D/CompatChangeReporter(25521): Compat change id reported: 377864165; UID 10218; state: ENABLED
+W/HWUI    (25521): Unknown dataspace 0
+W/ntproject.myapp(25521): JNI critical lock held for 34.525ms on Thread[1,tid=25521,Runnable,Thread*=0x75631d89a7b0,peer=0x72d76e80,"main"]
+D/ProfileInstaller(25521): Installing profile for com.studentproject.myapp
+I/Choreographer(25521): Skipped 572 frames!  The application may be doing too much work on its main thread.
+W/ntproject.myapp(25521): Verification of void androidx.profileinstaller.ProfileVerifier.<clinit>() took 134.819ms (126.09 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void androidx.emoji2.text.FontRequestEmojiCompatConfig$FontRequestMetadataLoader.createMetadata() took 164.086ms (1103.08 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of android.graphics.Typeface androidx.core.provider.FontsContractCompat.requestFont(android.content.Context, java.util.List, int, boolean, int, android.os.Handler, androidx.core.provider.FontsContractCompat$FontRequestCallback) took 206.263ms (213.32 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void androidx.core.provider.FontProvider.<clinit>() took 124.478ms (128.54 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void com.google.android.gms.common.internal.GetServiceRequest.<init>(int, int, int, java.lang.String, android.os.IBinder, com.google.android.gms.common.api.Scope[], android.os.Bundle, android.accounts.Account, com.google.android.gms.common.Feature[], com.google.android.gms.common.Feature[], boolean, int, boolean, java.lang.String) took 1.151s (69.47 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of androidx.window.layout.adapter.WindowBackend androidx.window.layout.WindowInfoTracker$Companion$extensionBackend$2.invoke() took 464.411ms (144.27 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of java.lang.Object androidx.window.core.ConsumerAdapter.buildConsumer(kotlin.reflect.KClass, kotlin.jvm.functions.Function1) took 176.665ms (169.81 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of android.graphics.Typeface androidx.core.graphics.TypefaceCompat.create(android.content.Context, android.graphics.Typeface, int) took 207.942ms (72.14 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void androidx.profileinstaller.ProfileVerifier$CompilationStatus.<init>(int, boolean, boolean, boolean) took 129.360ms (92.76 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void com.google.android.gms.common.Feature.<clinit>() took 459.199ms (17.42 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of androidx.core.provider.FontProvider$ContentQueryWrapper androidx.core.provider.FontProvider$ContentQueryWrapper.make(android.content.Context, android.net.Uri) took 273.095ms (25.63 bytecodes/s) (0B arena alloc)
+I/WindowExtensionsImpl(25521): Initializing Window Extensions, vendor API level=9, activity embedding enabled=true
+D/FlutterRenderer(25521): Width is zero. 0,0
+W/HWUI    (25521): Image decoding logging dropped!
+W/HWUI    (25521): Image decoding logging dropped!
+W/HWUI    (25521): Image decoding logging dropped!
+W/HWUI    (25521): Image decoding logging dropped!
+Syncing files to device sdk gphone64 x86 64...                     22.9s
+
+Flutter run key commands.
+r Hot reload. 
+R Hot restart.
+h List all available interactive commands.
+d Detach (terminate "flutter run" but leave application running).
+c Clear the screen
+q Quit (terminate the application on the device).
+
+A Dart VM Service on sdk gphone64 x86 64 is available at: http://127.0.0.1:63164/i6Pn2teD4x4=/
+The Flutter DevTools debugger and profiler on sdk gphone64 x86 64 is available at: http://127.0.0.1:63164/i6Pn2teD4x4=/devtools/?uri=ws://127.0.0.1:63164/i6Pn2teD4x4=/ws
+D/FlutterJNI(25521): Sending viewport metrics to the engine.
+W/ntproject.myapp(25521): Suspending all threads took: 5.916ms
+I/ntproject.myapp(25521): Background concurrent mark compact GC freed 1430KB AllocSpace bytes, 7(140KB) LOS objects, 49% free, 4045KB/8090KB, paused 15.172ms,622.389ms total 5.586s
+I/Choreographer(25521): Skipped 945 frames!  The application may be doing too much work on its main thread.
+D/WindowLayoutComponentImpl(25521): Register WindowLayoutInfoListener on Context=com.studentproject.myapp.MainActivity@b66e40c, of which baseContext=android.app.ContextImpl@863a8a4
+I/Choreographer(25521): Skipped 32 frames!  The application may be doing too much work on its main thread.
+D/FlutterJNI(25521): Sending viewport metrics to the engine.
+W/ntproject.myapp(25521): Verification of void com.google.android.gms.internal.firebase-auth-api.zzafk.<init>(com.google.firebase.FirebaseApp, com.google.android.gms.internal.firebase-auth-api.zzafh) took 109.903ms (100.09 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of java.lang.String com.google.android.recaptcha.RecaptchaAction.component1() took 115.094ms (26.07 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void com.google.android.gms.internal.firebase-auth-api.zzakw.zzi(java.util.List) took 153.619ms (1236.83 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of android.os.IBinder[] com.google.android.gms.common.internal.safeparcel.SafeParcelReader.createIBinderArray(android.os.Parcel, int) took 590.382ms (37.26 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of boolean com.google.android.gms.internal.firebase-auth-api.zznq.zzc(java.lang.String) took 121.621ms (624.89 bytecodes/s) (0B arena alloc)
+D/FirebaseAuth(25521): Notifying id token listeners about user ( VHyJLlmscVSMjUOvKdQiEqijE9x2 ).
+I/Choreographer(25521): Skipped 628 frames!  The application may be doing too much work on its main thread.
+I/ntproject.myapp(25521): Compiler allocated 5042KB to compile void android.view.ViewRootImpl.performTraversals()
+W/DynamiteModule(25521): Local module descriptor class for com.google.android.gms.providerinstaller.dynamite not found.
+I/Choreographer(25521): Skipped 177 frames!  The application may be doing too much work on its main thread.
+I/DynamiteModule(25521): Considering local module com.google.android.gms.providerinstaller.dynamite:0 and remote module com.google.android.gms.providerinstaller.dynamite:0
+W/ProviderInstaller(25521): Failed to load providerinstaller module: No acceptable module com.google.android.gms.providerinstaller.dynamite found. Local version is 0 and remote version is 0.
+D/ApplicationLoaders(25521): Returning zygote-cached class loader: /system/framework/org.apache.http.legacy.jar
+D/ApplicationLoaders(25521): Returning zygote-cached class loader: /system/framework/com.android.location.provider.jar
+D/ApplicationLoaders(25521): Returning zygote-cached class loader: /system/framework/com.android.media.remotedisplay.jar
+W/ntproject.myapp(25521): JNI critical lock held for 16.614ms on Thread[35,tid=25820,Runnable,Thread*=0x75631d90ef20,peer=0x243faa0,"FirestoreWorker"]
+D/nativeloader(25521): Configuring clns-10 for other apk /system_ext/framework/com.android.extensions.appfunctions.jar. target_sdk_version=37, uses_libraries=ALL, library_path=/data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/lib/x86_64:/data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+D/ApplicationLoaders(25521): Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+D/ApplicationLoaders(25521): Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+W/ntproject.myapp(25521): Loading /data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/oat/x86_64/base.odex non-executable as it requires an image which we failed to load
+D/nativeloader(25521): Configuring clns-11 for other apk /data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/lib/x86_64:/data/app/~~pHNcpG2bIzy1sRIVo26TmQ==/com.google.android.gms-cFvPkeXKLnyIVkQKX9jPaA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+W/ntproject.myapp(25521): Verification of com.google.protobuf.GeneratedMessageLite$GeneratedExtension com.google.protobuf.GeneratedMessageLite.access$000(com.google.protobuf.ExtensionLite) took 104.678ms (47.77 bytecodes/s) (0B arena alloc)
+E/SurfaceSyncGroup(25521): Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#1) as ready
+E/SurfaceSyncGroup(25521): Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#2) as ready
+W/ntproject.myapp(25521): Verification of java.lang.Object com.google.firestore.v1.ListenRequest.dynamicMethod(com.google.protobuf.GeneratedMessageLite$MethodToInvoke, java.lang.Object, java.lang.Object) took 189.095ms (592.29 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of com.google.firestore.v1.WriteRequest com.google.firestore.v1.WriteRequest.parseFrom(java.nio.ByteBuffer) took 153.287ms (58.71 bytecodes/s) (0B arena alloc)
+I/ntproject.myapp(25521): AssetManager2(0x75644d8b18d8) locale list changing from [] to [en-US]
+W/ntproject.myapp(25521): Verification of void com.google.firebase.firestore.local.SQLiteOverlayMigrationManager.buildOverlays() took 114.032ms (114.00 bytecodes/s) (0B arena alloc)
+D/InsetsController(25521): hide(ime(), fromIme=false)
+I/ImeTracker(25521): com.studentproject.myapp:b1045980: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+W/ntproject.myapp(25521): Verification of android.util.Pair com.google.firebase.firestore.core.Target.getAscendingBound(com.google.firebase.firestore.model.FieldIndex$Segment, com.google.firebase.firestore.core.Bound) took 132.385ms (1284.13 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void com.google.firebase.firestore.proto.Target.setResumeToken(com.google.protobuf.ByteString) took 122.475ms (57.15 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of com.google.protobuf.MessageInfoFactory com.google.protobuf.ManifestSchemaFactory.getDefaultMessageInfoFactory() took 243.005ms (94.65 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of com.google.protobuf.Schema com.google.protobuf.ManifestSchemaFactory.newSchema(java.lang.Class, com.google.protobuf.MessageInfo) took 256.266ms (487.77 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void com.google.protobuf.MapFieldSchemas.<clinit>() took 161.561ms (86.65 bytecodes/s) (0B arena alloc)
+W/System  (25521): Ignoring header X-Firebase-Locale because its value was null.
+W/ntproject.myapp(25521): Verification of java.lang.Object kotlinx.coroutines.flow.FlowKt__ReduceKt.first(kotlinx.coroutines.flow.Flow, kotlin.coroutines.Continuation) took 145.414ms (1141.56 bytecodes/s) (0B arena alloc)
+I/ntproject.myapp(25521): Waiting for a blocking GC ClassLinker
+W/ntproject.myapp(25521): Verification of java.lang.Object kotlinx.coroutines.flow.FlowKt__ReduceKt.first(kotlinx.coroutines.flow.Flow, kotlin.jvm.functions.Function2, kotlin.coroutines.Continuation) took 155.676ms (1130.55 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Suspending all threads took: 20.002ms
+I/ntproject.myapp(25521): ThreadFlipBegin blocked for 7.590ms
+I/ntproject.myapp(25521): Waiting for a blocking GC ClassLinker
+I/ntproject.myapp(25521): Background concurrent mark compact GC freed 2715KB AllocSpace bytes, 14(376KB) LOS objects, 49% free, 5070KB/10140KB, paused 35.241ms,40.960ms total 1.127s
+I/ntproject.myapp(25521): WaitForGcToComplete blocked ClassLinker on Background for 858.023ms
+I/ntproject.myapp(25521): WaitForGcToComplete blocked ClassLinker on ClassLinker for 299.086ms
+E/GoogleApiManager(25521): Failed to get service from broker. 
+E/GoogleApiManager(25521): java.lang.SecurityException: Unknown calling package name 'com.google.android.gms'.
+E/GoogleApiManager(25521): 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3340)
+E/GoogleApiManager(25521): 	at android.os.Parcel.createException(Parcel.java:3324)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3307)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3249)
+E/GoogleApiManager(25521): 	at bmrn.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):36)
+E/GoogleApiManager(25521): 	at bmpg.y(:com.google.android.gms@263234038@26.32.34 (260800-968093310):143)
+E/GoogleApiManager(25521): 	at blvd.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):42)
+E/GoogleApiManager(25521): 	at android.os.Handler.handleCallback(Handler.java:995)
+E/GoogleApiManager(25521): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+E/GoogleApiManager(25521): 	at dhsf.lJ(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+E/GoogleApiManager(25521): 	at dhsf.dispatchMessage(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+E/GoogleApiManager(25521): 	at android.os.Looper.loopOnce(Looper.java:248)
+E/GoogleApiManager(25521): 	at android.os.Looper.loop(Looper.java:338)
+E/GoogleApiManager(25521): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+W/GoogleApiManager(25521): Not showing notification since connectionResult is not user-facing: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagRegistrar(25521): Failed to register com.google.android.gms.providerinstaller#com.studentproject.myapp
+W/FlagRegistrar(25521): gvvn: 17: 17: API: Phenotype.API is not available on this device. Connection failed with: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagRegistrar(25521): 	at gvvp.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):13)
+W/FlagRegistrar(25521): 	at hwth.d(:com.google.android.gms@263234038@26.32.34 (260800-968093310):3)
+W/FlagRegistrar(25521): 	at hwtj.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):139)
+W/FlagRegistrar(25521): 	at hwvu.execute(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagRegistrar(25521): 	at hwtr.f(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagRegistrar(25521): 	at hwtr.m(:com.google.android.gms@263234038@26.32.34 (260800-968093310):101)
+W/FlagRegistrar(25521): 	at hwtr.q(:com.google.android.gms@263234038@26.32.34 (260800-968093310):16)
+W/FlagRegistrar(25521): 	at gpen.jd(:com.google.android.gms@263234038@26.32.34 (260800-968093310):35)
+W/FlagRegistrar(25521): 	at gbdt.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):12)
+W/FlagRegistrar(25521): 	at hwvu.execute(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagRegistrar(25521): 	at gbdu.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):18)
+W/FlagRegistrar(25521): 	at gbej.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):34)
+W/FlagRegistrar(25521): 	at gbel.c(:com.google.android.gms@263234038@26.32.34 (260800-968093310):23)
+W/FlagRegistrar(25521): 	at blsl.e(:com.google.android.gms@263234038@26.32.34 (260800-968093310):9)
+W/FlagRegistrar(25521): 	at blvb.r(:com.google.android.gms@263234038@26.32.34 (260800-968093310):48)
+W/FlagRegistrar(25521): 	at blvb.d(:com.google.android.gms@263234038@26.32.34 (260800-968093310):10)
+W/FlagRegistrar(25521): 	at blvb.g(:com.google.android.gms@263234038@26.32.34 (260800-968093310):191)
+W/FlagRegistrar(25521): 	at blvd.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):74)
+W/FlagRegistrar(25521): 	at android.os.Handler.handleCallback(Handler.java:995)
+W/FlagRegistrar(25521): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+W/FlagRegistrar(25521): 	at dhsf.lJ(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagRegistrar(25521): 	at dhsf.dispatchMessage(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+W/FlagRegistrar(25521): 	at android.os.Looper.loopOnce(Looper.java:248)
+W/FlagRegistrar(25521): 	at android.os.Looper.loop(Looper.java:338)
+W/FlagRegistrar(25521): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+W/FlagRegistrar(25521): Caused by: blqq: 17: API: Phenotype.API is not available on this device. Connection failed with: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagRegistrar(25521): 	at bmos.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):15)
+W/FlagRegistrar(25521): 	at blso.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagRegistrar(25521): 	at blsl.e(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+W/FlagRegistrar(25521): 	... 11 more
+I/ntproject.myapp(25521): hiddenapi: Accessing hidden method Ldalvik/system/VMStack;->getStackClass2()Ljava/lang/Class; (runtime_flags=0, domain=core-platform, api=unsupported) from Lhrgp; (domain=app) using reflection: allowed
+I/gvvc    (25521): Unable to retrieve flag snapshot for com.google.android.gms.providerinstaller#com.studentproject.myapp, using defaults.
+E/GoogleApiManager(25521): Failed to get service from broker. 
+E/GoogleApiManager(25521): java.lang.SecurityException: Unknown calling package name 'com.google.android.gms'.
+E/GoogleApiManager(25521): 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3340)
+E/GoogleApiManager(25521): 	at android.os.Parcel.createException(Parcel.java:3324)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3307)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3249)
+E/GoogleApiManager(25521): 	at bmrn.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):36)
+E/GoogleApiManager(25521): 	at bmpg.y(:com.google.android.gms@263234038@26.32.34 (260800-968093310):143)
+E/GoogleApiManager(25521): 	at blvd.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):42)
+E/GoogleApiManager(25521): 	at android.os.Handler.handleCallback(Handler.java:995)
+E/GoogleApiManager(25521): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+E/GoogleApiManager(25521): 	at dhsf.lJ(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+E/GoogleApiManager(25521): 	at dhsf.dispatchMessage(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+E/GoogleApiManager(25521): 	at android.os.Looper.loopOnce(Looper.java:248)
+E/GoogleApiManager(25521): 	at android.os.Looper.loop(Looper.java:338)
+E/GoogleApiManager(25521): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+W/GoogleApiManager(25521): Not showing notification since connectionResult is not user-facing: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagStore(25521): Unable to update local snapshot for com.google.android.gms.providerinstaller#com.studentproject.myapp, may result in stale flags.
+W/FlagStore(25521): java.util.concurrent.ExecutionException: gvvn: 17: 17: API: Phenotype.API is not available on this device. Connection failed with: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagStore(25521): 	at hwtr.j(:com.google.android.gms@263234038@26.32.34 (260800-968093310):21)
+W/FlagStore(25521): 	at hwua.t(:com.google.android.gms@263234038@26.32.34 (260800-968093310):24)
+W/FlagStore(25521): 	at hwtr.get(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at hwyj.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):2)
+W/FlagStore(25521): 	at hwwz.s(:com.google.android.gms@263234038@26.32.34 (260800-968093310):10)
+W/FlagStore(25521): 	at gwav.d(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at gvzz.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+W/FlagStore(25521): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:524)
+W/FlagStore(25521): 	at java.util.concurrent.FutureTask.run(FutureTask.java:317)
+W/FlagStore(25521): 	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:348)
+W/FlagStore(25521): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+W/FlagStore(25521): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+W/FlagStore(25521): 	at java.lang.Thread.run(Thread.java:1119)
+W/FlagStore(25521): Caused by: gvvn: 17: 17: API: Phenotype.API is not available on this device. Connection failed with: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagStore(25521): 	at gvvp.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):13)
+W/FlagStore(25521): 	at hwth.d(:com.google.android.gms@263234038@26.32.34 (260800-968093310):3)
+W/FlagStore(25521): 	at hwtj.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):139)
+W/FlagStore(25521): 	at hwvu.execute(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at hwtr.f(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at hwtr.m(:com.google.android.gms@263234038@26.32.34 (260800-968093310):101)
+W/FlagStore(25521): 	at hwtr.q(:com.google.android.gms@263234038@26.32.34 (260800-968093310):16)
+W/FlagStore(25521): 	at gpen.jd(:com.google.android.gms@263234038@26.32.34 (260800-968093310):35)
+W/FlagStore(25521): 	at gbdt.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):12)
+W/FlagStore(25521): 	at hwvu.execute(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at gbdu.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):18)
+W/FlagStore(25521): 	at gbej.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):34)
+W/FlagStore(25521): 	at gbeq.B(:com.google.android.gms@263234038@26.32.34 (260800-968093310):17)
+W/FlagStore(25521): 	at gbdl.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):60)
+W/FlagStore(25521): 	at hwvu.execute(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at gbdm.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):8)
+W/FlagStore(25521): 	at gbej.b(:com.google.android.gms@263234038@26.32.34 (260800-968093310):34)
+W/FlagStore(25521): 	at gbel.c(:com.google.android.gms@263234038@26.32.34 (260800-968093310):23)
+W/FlagStore(25521): 	at blsl.e(:com.google.android.gms@263234038@26.32.34 (260800-968093310):9)
+W/FlagStore(25521): 	at blvb.r(:com.google.android.gms@263234038@26.32.34 (260800-968093310):48)
+W/FlagStore(25521): 	at blvb.d(:com.google.android.gms@263234038@26.32.34 (260800-968093310):10)
+W/FlagStore(25521): 	at blvb.g(:com.google.android.gms@263234038@26.32.34 (260800-968093310):191)
+W/FlagStore(25521): 	at blvd.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):74)
+W/FlagStore(25521): 	at android.os.Handler.handleCallback(Handler.java:995)
+W/FlagStore(25521): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+W/FlagStore(25521): 	at dhsf.lJ(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at dhsf.dispatchMessage(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+W/FlagStore(25521): 	at android.os.Looper.loopOnce(Looper.java:248)
+W/FlagStore(25521): 	at android.os.Looper.loop(Looper.java:338)
+W/FlagStore(25521): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+W/FlagStore(25521): Caused by: blqq: 17: API: Phenotype.API is not available on this device. Connection failed with: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/FlagStore(25521): 	at bmos.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):15)
+W/FlagStore(25521): 	at blso.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+W/FlagStore(25521): 	at blsl.e(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+W/FlagStore(25521): 	... 11 more
+I/ProviderInstaller(25521): Installed default security provider AndroidOpenSSL (via CompatProvider)
+W/ntproject.myapp(25521): Verification of io.grpc.okhttp.OkHttpChannelBuilder$SslSocketFactoryResult io.grpc.okhttp.OkHttpChannelBuilder.sslSocketFactoryFrom(io.grpc.ChannelCredentials) took 145.425ms (2688.66 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of okio.FileSystem okio.Okio.openZip(okio.FileSystem, okio.Path) took 754.758ms (6.62 bytecodes/s) (0B arena alloc)
+W/ntproject.myapp(25521): Verification of void io.grpc.okhttp.OkHttpClientTransport$3$1.<init>(io.grpc.okhttp.OkHttpClientTransport$3) took 135.983ms (44.12 bytecodes/s) (0B arena alloc)
+W/Firestore(25521): (26.6.0) [OnlineStateTracker]: Could not reach Cloud Firestore backend. Backend didn't respond within 10 seconds
+W/Firestore(25521): 
+W/Firestore(25521): This typically indicates that your device does not have a healthy Internet connection at the moment. The client will operate in offline mode until it is able to successfully connect to the backend.
+E/GoogleApiManager(25521): Failed to get service from broker. 
+E/GoogleApiManager(25521): java.lang.SecurityException: Unknown calling package name 'com.google.android.gms'.
+E/GoogleApiManager(25521): 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3340)
+E/GoogleApiManager(25521): 	at android.os.Parcel.createException(Parcel.java:3324)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3307)
+E/GoogleApiManager(25521): 	at android.os.Parcel.readException(Parcel.java:3249)
+E/GoogleApiManager(25521): 	at bmrn.a(:com.google.android.gms@263234038@26.32.34 (260800-968093310):36)
+E/GoogleApiManager(25521): 	at bmpg.y(:com.google.android.gms@263234038@26.32.34 (260800-968093310):143)
+E/GoogleApiManager(25521): 	at blvd.run(:com.google.android.gms@263234038@26.32.34 (260800-968093310):42)
+E/GoogleApiManager(25521): 	at android.os.Handler.handleCallback(Handler.java:995)
+E/GoogleApiManager(25521): 	at android.os.Handler.dispatchMessage(Handler.java:103)
+E/GoogleApiManager(25521): 	at dhsf.lJ(:com.google.android.gms@263234038@26.32.34 (260800-968093310):1)
+E/GoogleApiManager(25521): 	at dhsf.dispatchMessage(:com.google.android.gms@263234038@26.32.34 (260800-968093310):5)
+E/GoogleApiManager(25521): 	at android.os.Looper.loopOnce(Looper.java:248)
+E/GoogleApiManager(25521): 	at android.os.Looper.loop(Looper.java:338)
+E/GoogleApiManager(25521): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+W/GoogleApiManager(25521): Not showing notification since connectionResult is not user-facing: ConnectionResult{statusCode=DEVELOPER_ERROR, resolution=null, message=null, clientMethodKey=null}
+W/ntproject.myapp(25521): Verification of okio.FileSystem okio.Okio__JvmOkioKt.asResourceFileSystem(java.lang.ClassLoader) took 217.765ms (64.29 bytecodes/s) (0B arena alloc)
+Lost connection to device.

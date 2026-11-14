@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CHANGE (Step 8): the indigo accent used as the notification accent colour
+     on Android. Matches AppTheme.primary (0xFF4F46E5) and web/manifest.json so
+     a notification looks the same as the app. -->
+<resources>
+    <color name="notification_accent">#4F46E5</color>
+
+    <!-- CHANGE (Step 9): added by flutter_launcher_icons. The adaptive-icon
+         background layer; must match adaptive_icon_background in pubspec.yaml. -->
+    <color name="ic_launcher_background">#102028</color>
+
+    <!-- CHANGE (Step 9): splash background. Same indigo as the icon and the
+         app theme, so launch does not flash white first. -->
+    <color name="splash_background">#4F46E5</color>
+</resources>

@@ -1,0 +1,15 @@
+{
+  "name": "student-project-app-rules-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Emulator-only Firestore security rules tests for the Student Project App. Runs against a demo- prefixed project id so it can NEVER reach production data.",
+  "type": "module",
+  "scripts": {
+    "test": "cd ../.. && firebase emulators:exec --only firestore --project demo-studentproject \"node tool/rules-test/node_modules/mocha/bin/mocha.js --reporter spec --timeout 20000 tool/rules-test/test/*.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase-tools": "^13.35.1",
+    "mocha": "^10.8.2"
+  }
+}

@@ -1,0 +1,51 @@
+﻿Launching lib\main.dart on Chrome in debug mode...
+Waiting for connection from debug service on Chrome...             37.4s
+
+Flutter run key commands.
+r Hot reload. 
+R Hot restart.
+h List all available interactive commands.
+d Detach (terminate "flutter run" but leave application running).
+c Clear the screen
+q Quit (terminate the application on the device).
+
+Debug service listening on ws://127.0.0.1:64836/qCVKn__HMrQ=/ws
+A Dart VM Service on Chrome is available at: http://127.0.0.1:64836/qCVKn__HMrQ=
+The Flutter DevTools debugger and profiler on Chrome is available at: http://127.0.0.1:64836/qCVKn__HMrQ=/devtools/?uri=ws://127.0.0.1:64836/qCVKn__HMrQ=/ws
+Starting application from main method in: org-dartlang-app:/web_entrypoint.dart.
+[BUY] Requesting auto-reply for project: 2flO5UXTPQoOs4nlS4o4
+[BUY] chatId: 9k8BRFdGyOcqLRAwYHvr0USN94p1
+[BUY] messageId: buy_2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Sending request: chatId=9k8BRFdGyOcqLRAwYHvr0USN94p1, messageId=buy_2flO5UXTPQoOs4nlS4o4, projectId=2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Response status: 200
+[requestAutoReply] Response body: {"ok":true,"created":true,"messageId":"autoBuy_2flO5UXTPQoOs4nlS4o4"}
+[BUY] Auto-reply request completed successfully
+[BUY] Requesting auto-reply for project: 2flO5UXTPQoOs4nlS4o4
+[BUY] chatId: 9k8BRFdGyOcqLRAwYHvr0USN94p1
+[BUY] messageId: buy_2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Sending request: chatId=9k8BRFdGyOcqLRAwYHvr0USN94p1, messageId=buy_2flO5UXTPQoOs4nlS4o4, projectId=2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Response status: 200
+[requestAutoReply] Response body: {"ok":true,"created":false,"reason":"alreadyReplied","messageId":"autoBuy_2flO5UXTPQoOs4nlS4o4"}
+[BUY] Auto-reply request completed successfully
+[BUY] Requesting auto-reply for project: 2flO5UXTPQoOs4nlS4o4
+[BUY] chatId: 9k8BRFdGyOcqLRAwYHvr0USN94p1
+[BUY] messageId: buy_2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Sending request: chatId=9k8BRFdGyOcqLRAwYHvr0USN94p1, messageId=buy_2flO5UXTPQoOs4nlS4o4, projectId=2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Response status: 200
+[requestAutoReply] Response body: {"ok":true,"created":false,"reason":"alreadyReplied","messageId":"autoBuy_2flO5UXTPQoOs4nlS4o4"}
+[BUY] Auto-reply request completed successfully
+[BUY] Requesting auto-reply for project: 2flO5UXTPQoOs4nlS4o4
+[BUY] chatId: 9k8BRFdGyOcqLRAwYHvr0USN94p1
+[BUY] messageId: buy_2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Sending request: chatId=9k8BRFdGyOcqLRAwYHvr0USN94p1, messageId=buy_2flO5UXTPQoOs4nlS4o4, projectId=2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Response status: 200
+[requestAutoReply] Response body: {"ok":true,"created":false,"reason":"alreadyReplied","messageId":"autoBuy_2flO5UXTPQoOs4nlS4o4"}
+[BUY] Auto-reply request completed successfully
+[2026-10-15T11:18:54.143Z]  @firebase/firestore:
+[BUY] Requesting auto-reply for project: 2flO5UXTPQoOs4nlS4o4
+[BUY] chatId: 9k8BRFdGyOcqLRAwYHvr0USN94p1
+[BUY] messageId: buy_2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Sending request: chatId=9k8BRFdGyOcqLRAwYHvr0USN94p1, messageId=buy_2flO5UXTPQoOs4nlS4o4, projectId=2flO5UXTPQoOs4nlS4o4
+[requestAutoReply] Response status: 200
+[requestAutoReply] Response body: {"ok":true,"created":false,"reason":"alreadyReplied","messageId":"autoBuy_2flO5UXTPQoOs4nlS4o4"}
+[BUY] Auto-reply request completed successfully

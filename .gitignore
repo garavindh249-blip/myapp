@@ -1,0 +1,11 @@
+build/
+.dart_tool/
+*.bak
+*.jks
+key.properties
+.env
+.buytest-account.json
+lib_backup_before_polish/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages

@@ -1,0 +1,607 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../features/chat/presentation/screens/chat_screen.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../data/demo_url.dart';
+import '../../data/demo_video_url.dart';
+import '../../models/project.dart';
+import '../../models/project_image.dart';
+
+import '../../providers/collection_providers.dart';
+import '../../../../features/payments/presentation/widgets/purchase_button.dart';
+import '../widgets/price_text.dart';
+import '../widgets/project_image_gallery.dart';
+import '../widgets/project_image_widget.dart';
+import 'in_app_browser_screen.dart';
+import 'project_image_viewer_screen.dart';
+
+class ProjectDetailScreen extends ConsumerWidget {
+  final String projectId;
+  final Project? initialProject;
+
+  ProjectDetailScreen({
+    super.key,
+    required this.projectId,
+    this.initialProject,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final projectAsync = ref.watch(projectDetailProvider(projectId));
+
+    Project? project;
+    if (projectAsync.hasValue) {
+      project = projectAsync.valueOrNull;
+    } else if (initialProject != null) {
+      project = initialProject;
+    }
+
+    if (project != null) {
+      return _DetailBody(project: project);
+    }
+
+    if (projectAsync.hasError) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.cloud_off,
+                size: 48,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              SizedBox(height: 16),
+              Text('Could not load this project.'),
+              SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.invalidate(projectDetailProvider(projectId)),
+                icon: Icon(Icons.refresh),
+                label: Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(body: Center(child: CircularProgressIndicator()));
+  }
+}
+
+class _DetailBody extends ConsumerStatefulWidget {
+  final Project project;
+
+  const _DetailBody({required this.project});
+
+  @override
+  ConsumerState<_DetailBody> createState() => _DetailBodyState();
+}
+
+class _DetailBodyState extends ConsumerState<_DetailBody> {
+  /// Opens the full-screen zoom viewer at the tapped image.
+  ///
+  /// The WHOLE gallery is handed over, not just the selected image, so the
+  /// viewer can page left/right between images and its `2 / 5` counter stays
+  /// accurate as the student swipes.
+  void _openPreview(Project project, int index) {
+    final previews = project.galleryImages;
+    if (index < 0 || index >= previews.length) return;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProjectImageViewerScreen(
+          images: previews,
+          initialIndex: index,
+          category: project.category,
+          title: project.title,
+        ),
+      ),
+    );
+  }
+
+  /// Hero image height clamped to ~40% of available viewport, between 160 and
+  /// 260 dp so short screens never starve the body while tall screens keep a
+  /// generous gallery.
+  static double _heroHeight(BuildContext context) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    return (screenH * 0.40).clamp(160.0, 260.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final project = widget.project;
+    final saved =
+        ref.watch(savedProjectProvider(project.id)).valueOrNull ?? false;
+    final isOwner = ref.watch(ownerStatusProvider);
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      body: Column(
+        children: [
+          Expanded(
+            child: NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverAppBar(
+                  expandedHeight: _heroHeight(context),
+                  pinned: true,
+                  backgroundColor: scheme.surface,
+                  surfaceTintColor: scheme.surface,
+                  leading: IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.scrim.withValues(alpha: 0.35),
+                      foregroundColor: AppTheme.onMedia,
+                    ),
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => context.pop(),
+                  ),
+                  actions: [
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.scrim.withValues(alpha: 0.35),
+                        foregroundColor: AppTheme.onMedia,
+                      ),
+                      onPressed: () => _toggleSaved(project, saved),
+                      icon: Icon(
+                        saved ? Icons.bookmark : Icons.bookmark_border,
+                      ),
+                    ),
+                    if (isOwner)
+                      IconButton(
+                        style: IconButton.styleFrom(
+                          backgroundColor: scheme.scrim.withValues(alpha: 0.35),
+                          foregroundColor: AppTheme.onMedia,
+                        ),
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () =>
+                            context.push('/upload', extra: project),
+                      ),
+                  ],
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _Gallery(project: project),
+                        // Scrim so overlay icons stay readable on imagery.
+                        IgnorePointer(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  scheme.scrim.withValues(alpha: 0.35),
+                                  scheme.scrim.withValues(alpha: 0.0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              body: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.title,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onSurface,
+                          ),
+                    ),
+                    SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _metaChip(
+                          context,
+                          project.category,
+                          icon: Icons.category,
+                        ),
+                        _metaChip(
+                          context,
+                          project.projectType,
+                          icon: Icons.description,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              openProjectChat(context, ref, project),
+                          icon: Icon(Icons.chat_bubble_outline, size: 18),
+                          label: Text('Message'),
+                        ),
+                        if (project.websiteUrl.trim().isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _launch(context, project.websiteUrl),
+                            icon: Icon(Icons.open_in_new, size: 18),
+                            label: Text('View Demo'),
+                          ),
+                      ],
+                    ),
+                    if (!project.available) ...[
+                      SizedBox(height: 12),
+                      _Badge(
+                        label: 'Currently unavailable',
+                        color: scheme.onSurfaceVariant,
+                        icon: Icons.remove_circle_outline,
+                      ),
+                    ],
+                    SizedBox(height: 16),
+                    Text(
+                      project.shortDescription,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    // Preview gallery. Renders nothing when the project has no
+                    // previews, so legacy and cover-only projects look unchanged.
+                    if (project.galleryImages.isNotEmpty) ...[
+                      SizedBox(height: 20),
+                      ProjectImageGallery(
+                        images: project.galleryImages,
+                        category: project.category,
+                        onOpen: (index) => _openPreview(project, index),
+                      ),
+                    ],
+                    SizedBox(height: 24),
+
+                    if (project.demoVideo != null &&
+                        project.demoVideo!.url.isNotEmpty) ...[
+                      _WatchDemoCard(url: project.demoVideo!.url),
+                      SizedBox(height: 24),
+                    ],
+
+                    _SectionTitle(title: 'About This Project'),
+                    SizedBox(height: 8),
+                    Text(
+                      project.description,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+
+                    if (project.features.isNotEmpty) ...[
+                      SizedBox(height: 24),
+                      _SectionTitle(title: 'Key Features'),
+                      SizedBox(height: 12),
+                      ...project.features.map(
+                        (feature) => Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.check_circle,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  feature,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (project.technologies.isNotEmpty) ...[
+                      SizedBox(height: 16),
+                      _SectionTitle(title: 'Technologies Used'),
+                      SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: project.technologies
+                            .map((tech) => _metaChip(context, tech))
+                            .toList(),
+                      ),
+                    ],
+
+                    SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _StickyPurchaseBar(project: project, isOwner: isOwner),
+        ],
+      ),
+    );
+  }
+
+  Widget _metaChip(BuildContext context, String label, {IconData? icon}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Chip(
+      avatar: icon == null ? null : Icon(icon, size: 16, color: scheme.primary),
+      label: Text(label),
+      backgroundColor: scheme.surfaceContainer,
+      labelStyle: TextStyle(color: scheme.onSurface),
+      side: BorderSide(color: scheme.outlineVariant),
+      shape: const StadiumBorder(),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+
+  Future<void> _toggleSaved(Project project, bool saved) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(projectRepositoryProvider).setSaved(project.id, !saved);
+    } catch (e) {
+      debugPrint('Could not update saved project: $e');
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not update saved projects. Please try again.'),
+        ),
+      );
+    }
+  }
+}
+
+class _StickyPurchaseBar extends StatelessWidget {
+  final Project project;
+  final bool isOwner;
+
+  const _StickyPurchaseBar({required this.project, required this.isOwner});
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final useRow = width >= 400 && textScale <= 1.0;
+
+    final action = isOwner
+        ? SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => context.push('/upload', extra: project),
+              icon: Icon(Icons.edit_outlined),
+              label: Text('Edit project'),
+            ),
+          )
+        : PurchaseButton(
+            projectId: project.id,
+            projectTitle: project.title,
+            amountLabel: '₹${project.price}',
+            isDisabled: !project.available,
+          );
+
+    final price = RupeePriceText(
+      price: project.price,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+
+    final content = useRow
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 2, child: price),
+              SizedBox(width: 12),
+              Expanded(flex: 3, child: action),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [price, SizedBox(height: 8), action],
+          );
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Hero image: the project's COVER only.
+///
+/// Previews live in [ProjectImageGallery] in the scrollable body, so the two
+/// are never mixed. A project with no cover renders the category gradient, as
+/// it always has.
+class _Gallery extends StatelessWidget {
+  final Project project;
+
+  const _Gallery({required this.project});
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = project.coverImage;
+    if (cover == null) {
+      return ProjectImageWidget(
+        image: ProjectImage(fileId: '', thumbFileId: '', fileName: '', size: 0),
+        isThumbnail: false,
+        category: project.category,
+      );
+    }
+
+    return ProjectProgressiveImage(
+      key: ValueKey('cover_${cover.fileId}'),
+      image: cover,
+      category: project.category,
+    );
+  }
+}
+
+/// Opens the demo video link. Video playback/upload arrives with chat media.
+class _WatchDemoCard extends StatelessWidget {
+  final String url;
+
+  const _WatchDemoCard({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: () => _launch(context, url),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.play_circle_outline,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 28,
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Watch Demo Video',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.open_in_new,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a project's live demo or demo video.
+///
+/// Two link kinds need two different handlers:
+///
+///   * A YouTube link (video, short, channel) is handed to an external app.
+///     A YouTube watch page refuses to play inside a `webview_flutter` WebView,
+///     which is why tapping the video appeared to do NOTHING before. Opening
+///     the canonical watch URL with [LaunchMode.externalApplication] lets
+///     Android route it to the installed YouTube app, and to the browser when
+///     YouTube is not installed.
+///   * Any other address is opened in the in-app browser, as before.
+///
+/// A scheme-less address is normalised by [parseDemoUrl] (a bare `example.com`
+/// gets `https://`). Invalid addresses and launch failures are surfaced with a
+/// snackbar — an error is never swallowed silently.
+Future<void> _launch(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+
+  switch (parseDemoUrl(url)) {
+    case DemoUrlInvalid(:final message):
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    case DemoUrlOk(:final uri):
+      if (isYouTubeHost(uri)) {
+        await _openExternally(messenger, youtubeTargetUri(uri));
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => InAppBrowserScreen(url: uri, title: uri.host),
+        ),
+      );
+  }
+}
+
+/// Launches [uri] in another app, reporting a failure instead of ignoring it.
+Future<void> _openExternally(ScaffoldMessengerState messenger, Uri uri) async {
+  try {
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not open the video link.')),
+      );
+    }
+  } on Object catch (error) {
+    debugPrint('launchUrl($uri) failed: $error');
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not open the video link.')),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final String label;
+  final Color color;
+  final IconData icon;
+
+  const _Badge({required this.label, required this.color, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+
+  const _SectionTitle({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.bold,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    );
+  }
+}

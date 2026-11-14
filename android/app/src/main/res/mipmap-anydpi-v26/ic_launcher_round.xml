@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Round launcher icon (Step 9).
+
+  Android uses this for launchers that ask for a round/circular icon. Without
+  it those launchers fall back to the legacy square PNG and the app looks
+  inconsistent next to other icons. The adaptive mask handles the circle, so
+  this is the same layer set as ic_launcher.xml.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/ic_launcher_background"/>
+  <foreground>
+      <inset
+          android:drawable="@drawable/ic_launcher_foreground"
+          android:inset="16%" />
+  </foreground>
+  <monochrome>
+      <inset
+          android:drawable="@drawable/ic_launcher_monochrome"
+          android:inset="16%" />
+  </monochrome>
+</adaptive-icon>

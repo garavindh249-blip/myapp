@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      CHANGE (Step 9): Android 12+ system splash, dark mode.
+
+      The app itself has a single LIGHT theme, so the splash stays indigo here
+      too rather than going black: a black-then-indigo flash is worse than a
+      consistent indigo, and the Flutter UI immediately draws a light screen.
+    -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_background</item>
+    </style>
+</resources>

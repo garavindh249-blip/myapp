@@ -1,0 +1,705 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The single owner of this app, defined ONCE.
+    // The UI only shows/hides buttons; real enforcement is here and in the
+    // OWNER_EMAILS secret used by the telegram-upload Edge Function.
+    //
+    // `.get(...)` is REQUIRED, not stylistic: an anonymous ("Skip login")
+    // account has NO `email` / `email_verified` claim, and reading a missing
+    // key with `.` raises an evaluation ERROR. That error fails the whole rule
+    // and silently denies every request from a student.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.get('email', '') == 'garavindh249@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    // ACCOUNT ERASURE.
+    //
+    // The single gate for "delete my own data", used by every delete rule
+    // below. `isOwner()` is EXCLUDED on purpose: the owner is a single person
+    // and this app has no owner self-service recovery, so if the owner could
+    // run the normal "Delete account" flow the app would be left with no
+    // operator. The owner removes test data with an explicit operator script
+    // instead (tool/cleanup.mjs).
+    //
+    // It takes NO argument, because Firestore rules functions cannot have
+    // parameters. Each delete rule therefore pairs it with its OWN identity
+    // comparison — `uid`, `chatId` or `resource.data.uid` — so "only ever my
+    // own document" is decided by the path being deleted, never by caller
+    // input.
+    //
+    // Written as ONE expression on purpose: rules functions are expressions
+    // only, and a multi-statement body fails to compile.
+    function isErasingSelf() {
+      return request.auth != null && !isOwner();
+    }
+
+    // Signed-in users read ONLY published projects. Unavailable projects
+    // are still listed with a badge, so reads never check `available`.
+    function canReadProject() {
+      return isOwner()
+        || (request.auth != null && resource.data.published == true);
+    }
+
+    // users/{uid} — each user owns their own profile.
+    //
+    // `read, create, update` instead of the previous `read, write`: `write`
+    // expands to include delete, which would have let the owner delete their own
+    // profile document and bypass isSelfErasure() entirely. Delete is now a
+    // separate, strictly narrower rule.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      // The writable surface of a profile is CLOSED.
+      //
+      // This used to be a bare `request.auth.uid == uid`, which permitted a user
+      // to write ANY key onto their own profile: `role`, `isAdmin`, `isOwner`,
+      // `email`, `createdAt`. None of those are trusted by the app today (owner
+      // status is derived from the verified auth token, not from Firestore), so
+      // the blast radius was small — but `isTest` IS client-writable and
+      // `tool/inventory.mjs` uses `isTest === true` as its primary criterion
+      // for classifying test data, so any real account could opt itself into
+      // the cleanup set. Closing the surface means a future rule, Edge Function
+      // or operator script that reads `users/{uid}.role` is not one stray write
+      // away from being forgeable.
+      //
+      // `name`, `college`, `department`, `email`, `photoUrl`, `isTest` and
+      // `createdAt` are exactly the fields `AuthController._writeProfile` and
+      // `signInWithTestAccount` write. `updatedAt` and `emailVerified` are
+      // allowed for forward compatibility. Anything else is rejected, so a
+      // client cannot introduce a field that a future rule or operator script
+      // might come to trust.
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'college',
+          'department',
+          'photoUrl',
+          'email',
+          'createdAt',
+          'updatedAt',
+          'isTest',
+          'emailVerified'
+        ]);
+
+      // Erasure only. `request.auth.uid == uid` is evaluated first, so a
+      // caller can only ever reach their OWN profile document.
+      allow delete: if request.auth != null
+        && request.auth.uid == uid
+        && isErasingSelf();
+
+      // Push device tokens. A signed-in account may ONLY ever write its own
+      // doc — including an anonymous "Skip login" account, whose uid is still
+      // the only thing the rules know about it.
+      //
+      // The notify-push Edge Function reads these with a service account, which
+      // bypasses rules entirely; that is the only way an owner can be notified
+      // on a student's devices without the caller being that student.
+      //
+      // FIELD SHAPE RESTRICTED. Device tokens moved to the Supabase
+      // `fcm_tokens` table, so nothing in the app writes here any more — this is
+      // a dead write surface kept only for older builds. Unrestricted `write`
+      // meant a hand-crafted client could plant an arbitrary `token` here; if
+      // any future code resumed reading this path, that would be a push
+      // redirection primitive. Only the three fields the old format used are
+      // accepted.
+      // `create/update` and `delete` are SEPARATE rules on purpose.
+      // `request.resource` is null during a delete, so folding both into one
+      // `allow write` makes the shape check raise a null-value error that denies
+      // the delete — which would break Step 9 account erasure for a subcollection
+      // that the app no longer writes to anyway.
+      match /devices/{deviceId} {
+        allow read: if request.auth != null
+          && request.auth.uid == uid;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly([
+            'token',
+            'platform',
+            'updatedAt'
+          ]);
+        allow delete: if request.auth != null
+          && request.auth.uid == uid;
+      }
+
+      // In-app Notification Center.
+      //
+      // `create: if false` is deliberate and absolute: notifications are
+      // written ONLY by the notify-push Edge Function using the service
+      // account, which bypasses rules. A client that could create one could
+      // fabricate a notification in somebody else's list, so no client path
+      // exists at all.
+      //
+      // `affectedKeys().hasOnly(['read'])` is called on the LIST returned by
+      // diff().affectedKeys(). `hasOnly` exists on List but NOT on Map; written
+      // as a Map call it raises "Function not found" and denies the update.
+      match /notifications/{notificationId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+
+        allow create: if false;
+
+        // Marking read is the ONLY write a client may ever make. Everything
+        // else (title, body, type, count, data) comes from the function.
+        allow update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'read'
+          ]);
+
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // users/{uid}/saved/{projectId} — single-user saved list.
+    //
+    // Two rules-engine subtleties are load-bearing here:
+    //
+    // 1. `keys().hasOnly(...)`, NOT `data.hasOnly(...)`. `hasOnly` exists on
+    //    List but NOT on Map. Written as a Map call it raises "Function not
+    //    found", which fails the rule and denies EVERY save.
+    // 2. The shape check is ONLY on create/update. `request.resource` is null
+    //    during a read or a delete, so folding this into a combined
+    //    `allow read, write` would make the list unreadable and unsaveable.
+    match /users/{uid}/saved/{projectId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['projectId']);
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ==========================================================================
+    // PAYMENTS — orders and purchases.
+    //
+    // BOTH collections are written ONLY by the service account, which bypasses
+    // these rules. That is the whole point: the money path must not be
+    // reachable from a client SDK, a REST call, or a bug in the Flutter app.
+    // There is deliberately NO `allow create`/`allow update`/`allow delete` for
+    // any client on either collection, so a student cannot:
+    //   * mark an order paid,
+    //   * create a `verified` purchase and unlock a paid ZIP,
+    //   * change `amountPaise` / `currency`,
+    //   * re-point `studentUid` or `projectId`.
+    //
+    // Reads are scoped to the owning student (plus the seller, who needs them to
+    // see who bought what) and are keyed on the STORED `studentUid` field rather
+    // than on the document id, so a mismatched id cannot widen access.
+    // ==========================================================================
+
+    // orders/{razorpayOrderId}
+    //
+    // One document per payment ATTEMPT. A student may legitimately have several
+    // attempts (a failed card, then a successful one); each is tracked so the
+    // backend can reconcile any of them. The document id is the Razorpay order
+    // id, which Razorpay guarantees to be unique, so a replayed create-order
+    // call cannot produce two records.
+    match /orders/{orderId} {
+      allow read: if request.auth != null
+        && (resource.data.studentUid == request.auth.uid || isOwner());
+    }
+
+    // purchases/{studentUid}__{projectId}
+    //
+    // The document id is DETERMINISTIC — the student uid and the project id
+    // joined — which gives the collection its uniqueness constraint without any
+    // transactional bookkeeping: a student can hold at most one purchase
+    // record per project, so re-downloading never requires paying again, and a
+    // replayed fulfilment cannot create a second unlock.
+    //
+    // The lifecycle is `pending` -> `verified` | `failed` | `cancelled`, and
+    // only the service account may move it. `status == 'verified'` is the sole
+    // condition the `project-download` Edge Function checks before it streams a
+    // ZIP, so a client that fabricates a local "purchased" flag gains nothing:
+    // the bytes never leave the backend.
+    match /purchases/{purchaseId} {
+      allow read: if request.auth != null
+        && (resource.data.studentUid == request.auth.uid || isOwner());
+    }
+
+    // projects/{projectId}
+    //
+    // Owner: verified email equals the owner email — full CRUD, with no
+    // createdBy == auth.uid check on update/delete.
+    match /projects/{projectId} {
+      allow read: if canReadProject();
+
+      // RELEASED (Step 9): create is OWNER-ONLY.
+      //
+      // This used to be `request.auth != null`, which combined with the
+      // `published` key below to mean ANY signed-in account could create a
+      // project document with `published: true` and have it appear in every
+      // student's Collection — a fake listing injected by anyone who made an
+      // account. Students never create projects; only the owner uploads them.
+      //
+      // `published` is still the READ guard (see canReadProject), not a
+      // create-time guard: the owner upload form intentionally creates
+      // published projects directly, so requiring `published == false` here
+      // would break the owner's own upload flow.
+      allow create: if isOwner()
+        && request.resource.data.keys().hasAll([
+          'title',
+          'shortDescription',
+          'description',
+          'category',
+          'projectType',
+          'price',
+          'websiteUrl',
+          'createdBy',
+          'available',
+          'published',
+        ])
+        && request.resource.data['createdBy'] == request.auth.uid
+        && validProjectArchive();
+
+      allow update: if isOwner() && validProjectArchive();
+
+      allow delete: if isOwner();
+    }
+
+    // `archive` is OPTIONAL on a project: legacy projects have none, and the
+    // create rule must not demand it or every existing document would be
+    // unsaveable. But when it IS present it must be a well-formed reference to a
+    // ZIP the owner actually uploaded, so a project can never advertise a
+    // deliverable that the `project-download` function would then try to serve.
+    //
+    // `request.resource.data.get(...)` is used rather than `.archive` because
+    // the key is absent on legacy projects and a direct read would ERROR the
+    // whole rule, denying the save.
+    function validProjectArchive() {
+      let a = request.resource.data.get('archive', null);
+      return a == null
+        || (
+          a is map
+          && a.keys().hasOnly(['fileId', 'fileName', 'size', 'mime'])
+          && a.keys().hasAll(['fileId', 'fileName', 'size'])
+          && a.fileId is string
+          && a.fileId.size() > 0
+          && a.fileName is string
+          && a.fileName.size() > 0
+          && a.size is int
+          && a.size > 0
+          // Telegram's sendDocument ceiling; keeps a stored reference inside
+          // what the storage layer can actually have accepted.
+          && a.size <= 52428800
+          && a.get('mime', 'application/zip') == 'application/zip'
+        );
+    }
+
+    // requests/{requestId} — students read and create their own; only the
+    // owner may change the status, the quoted price and the seen flag.
+    match /requests/{requestId} {
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.uid
+        && request.resource.data.status == 'New'
+        // `seenByOwner` is OPTIONAL so an older client can still create a
+        // request, but when it is sent it must be false: nobody may create a
+        // request that is already marked as seen.
+        && request.resource.data.get('seenByOwner', false) == false
+        // `hasOnly`, NOT `hasAll`.
+        //
+        // `hasAll` only asserts that the listed keys are PRESENT; it places no
+        // upper bound on EXTRA keys. With `hasAll` a student could create their
+        // own request already carrying `quotedPrice`, `statusUpdatedAt` and
+        // `chatId` — fields the update rule below deliberately reserves for the
+        // owner, and `statusUpdatedAt` is used by notify-push as proof that the
+        // owner just touched the request. `chatId` could also point at a
+        // DIFFERENT student's uid, which would navigate the owner into someone
+        // else's conversation. `hasOnly` closes all of that at once.
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'studentName',
+          'college',
+          'department',
+          'email',
+          'title',
+          'description',
+          'finalSubmissionDate',
+          'status',
+          'createdAt',
+          'updatedAt',
+          // Optional, and checked separately above: absent or false. It is
+          // listed here because `ProjectRequestForm` really does write it at
+          // create time, so omitting it would deny every legitimate request.
+          'seenByOwner',
+          // Optional. When present it must be the requester's OWN uid: the
+          // owner is navigated to `chatId`, so it can never name another
+          // student's conversation.
+          'chatId'
+        ])
+        // `chatId` may be omitted (older clients), but it may never be forged.
+        && request.resource.data.get('chatId', request.auth.uid) == request.auth.uid;
+
+      // The owner reads every request; a student reads only their own.
+      allow read: if isOwner()
+        || (request.auth != null && request.auth.uid == resource.data.uid);
+
+      // `chatId` is written at CREATE time on purpose: it is immutable here, so
+      // the app stores it in the same batch that creates the request.
+      //
+      // Students still cannot edit or delete anything. The owner may change
+      // ONLY these keys, so a bug in the app can never rewrite the student's
+      // title, uid, email or description.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'quotedPrice',
+          'seenByOwner',
+          'statusUpdatedAt',
+          'updatedAt'
+        ])
+        && validRequestStatus()
+        && validQuotedPrice()
+        && validSeenByOwner();
+
+      // Nobody can delete a request EXCEPT a student erasing their own
+      // account. The owner gains nothing here: isSelfErasure() excludes the
+      // owner, so owner-side request removal stays an operator script.
+      allow delete: if request.auth != null
+        && request.auth.uid == resource.data.uid
+        && isErasingSelf();
+    }
+
+    // The six statuses a request may hold. `status` always exists on a request
+    // (the create rule requires it), so a direct read is safe here.
+    function validRequestStatus() {
+      return request.resource.data.get('status', '') in [
+        'New',
+        'Discussing',
+        'Accepted',
+        'In progress',
+        'Delivered',
+        'Cancelled'
+      ];
+    }
+
+    // null (no quote, or explicitly cleared) or whole rupees in range.
+    //
+    // `.get(...)` is REQUIRED: every request created before this feature has no
+    // `quotedPrice` key at all, and reading a missing key with `.` raises an
+    // evaluation ERROR that would deny the whole update. The null default is
+    // tested first so the typed access only runs when a value is present.
+    function validQuotedPrice() {
+      let price = request.resource.data.get('quotedPrice', null);
+      return price == null
+        || (price is int && price >= 0 && price <= 10000000);
+    }
+
+    // Same reasoning as validQuotedPrice: the field is absent on older
+    // requests, which must count as "not seen" and still be updatable.
+    function validSeenByOwner() {
+      let seen = request.resource.data.get('seenByOwner', null);
+      return seen == null || seen is bool;
+    }
+
+    // ---------------------------------------------------------------------
+    // CHATS — one conversation per student, chatId is the student's uid.
+    //
+    // A student may only ever touch their OWN chat. They may change the
+    // last-message summary, the OTHER side's unread counter, and their own
+    // display details (name / college / department / photo, so Edit Profile
+    // propagates to the owner inbox). `studentUid` can never change, and they
+    // may never impersonate the owner.
+    // ---------------------------------------------------------------------
+
+    // The only keys a student is allowed to change on their chat document.
+    //
+    // The first four are DISPLAY fields (name, college, department, photo) and
+    // are deliberately editable: Edit Profile keeps this chat document in sync
+    // so the owner inbox and banner never show stale details. The remaining
+    // keys are the last-message summary and the unread counters.
+    function studentChatWritableKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'studentName',
+        'college',
+        'department',
+        'photoUrl',
+        'lastMessageText',
+        'lastMessageAt',
+        'lastSenderRole',
+        'lastProject',
+        'unreadForOwner',
+        'unreadForStudent',
+        'updatedAt'
+      ]);
+    }
+
+    // The chatId's OWNER identity can never be rewritten: a student may not
+    // move their chat to another account. The display fields above are NOT
+    // checked here, because editing them is exactly what Edit Profile does.
+    function chatIdentityUnchanged() {
+      return request.resource.data.studentUid == resource.data.studentUid;
+    }
+
+    // A student may only ever set `lastSenderRole` to 'student'.
+    //
+    // The key itself has to stay writable: `ChatRepository.writeChatDocument`
+    // writes it in the same batch as the message, and removing it from
+    // `studentChatWritableKeys()` would make every student message fail to
+    // commit. The VALUE is the actual vulnerability — the owner's inbox row
+    // decides who spoke last from this field, so an unconstrained student write
+    // let any student render their own message as the owner's.
+    //
+    // `diff().affectedKeys()` only reports CHANGED keys, so leaving the field
+    // alone (an Edit Profile update, say) is not affected by this check.
+    function senderRoleNotImpersonated() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['lastSenderRole'])
+        || request.resource.data.lastSenderRole == 'student';
+    }
+
+    function unreadCountersValid() {
+      // `get(..., 0)`, NOT `resource.data.x`. A chat document created by a
+      // server-side merge (the Buy flow in `project-auto-reply`) may legitimately
+      // lack a counter: reading the absent field with `data.x` ERRORS, which
+      // denies EVERY later student write (message send, mark-read, Edit Profile)
+      // on that chat. An absent counter is treated as zero — exactly the default
+      // `ChatSummary.fromFirestore` already uses.
+      return request.resource.data.get('unreadForStudent', 0) is int
+        && request.resource.data.get('unreadForOwner', 0) is int
+        && request.resource.data.get('unreadForStudent', 0) >= 0
+        && request.resource.data.get('unreadForOwner', 0) >= 0;
+    }
+
+    match /chats/{chatId} {
+      // The owner reads every chat; a student reads only their own.
+      allow read: if isOwner()
+        || (request.auth != null && request.auth.uid == chatId);
+
+      // A student creates their own chat when they send their first message.
+      // A brand new chat can carry at most one unread for the owner (that very
+      // first message) and never any for the student themselves.
+      allow create: if request.auth != null
+        && request.auth.uid == chatId
+        && !isOwner()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'studentUid',
+          'studentName',
+          'college',
+          'department',
+          'createdAt',
+          'updatedAt',
+          'unreadForOwner',
+          'unreadForStudent'
+        ])
+        && request.resource.data.unreadForOwner is int
+        && request.resource.data.unreadForOwner >= 0
+        && request.resource.data.unreadForOwner <= 1
+        && request.resource.data.unreadForStudent == 0;
+
+      // Owner: full control of the chat document.
+      //
+      // Student: `studentUid` unchanged, counters valid, the changed keys are
+      // limited to the display + summary fields, THEIR OWN counter can only be
+      // cleared (never raised — only the owner can raise it), and the owner's
+      // counter can only ever go up by exactly one per message.
+      allow update: if isOwner()
+        || (request.auth != null
+            && request.auth.uid == chatId
+            && chatIdentityUnchanged()
+            && unreadCountersValid()
+            && studentChatWritableKeys()
+            && senderRoleNotImpersonated()
+            // The student's OWN counter may only stay the same or be cleared to
+            // zero (only the owner may raise it). Never a transform, so `get()`
+            // is safe here and tolerates an absent field.
+            && (
+              request.resource.data.get('unreadForStudent', 0)
+                == resource.data.get('unreadForStudent', 0)
+              || request.resource.data.get('unreadForStudent', 0) == 0
+            )
+            // The owner's counter may be left unchanged (mark-read / display
+            // edits) or raised by exactly one (the app's
+            // `FieldValue.increment(1)`).
+            //
+            // The FIRST clause uses `get(..., 0)` so a counter that is ABSENT
+            // from the merged request (a chat created by the server-side Buy
+            // merge) is treated as zero instead of erroring and denying the
+            // write. The SECOND clause uses DIRECT field access on purpose:
+            // `get()` does NOT resolve an `increment()` transform on the
+            // request, so a `get()` comparison would make the app's increment
+            // invisible and refuse every follow-up message once the counter is
+            // non-zero.
+            && (
+              request.resource.data.get('unreadForOwner', 0)
+                == resource.data.get('unreadForOwner', 0)
+              || request.resource.data.unreadForOwner
+                == resource.data.get('unreadForOwner', 0) + 1
+            ));
+
+      // A student erasing their own account removes their chat. The owner is
+      // excluded (isSelfErasure), which is correct: `chatId` IS a student uid,
+      // so there is no owner-side chat document for the owner to erase anyway.
+      allow delete: if request.auth != null
+        && request.auth.uid == chatId
+        && isErasingSelf();
+    }
+
+    function validMessageType() {
+      return request.resource.data.type in
+        ['text', 'project', 'request', 'image', 'voice', 'video', 'file', 'system'];
+    }
+
+    // A `system` message is the automatic seller reply ("Thank you for your
+    // interest! ... complete the payment below.").
+    //
+    // It is written ONLY by the service account, which bypasses these rules
+    // entirely. No client can produce one, and that is enforced structurally
+    // rather than by an explicit denial: the create rule above only accepts
+    // `senderRole` 'owner' for the owner and 'student' for a student, so the
+    // literal 'system' is unreachable from any client SDK or REST call. The
+    // Edge Function uses the service account, so the reply is still created.
+    //
+    // This function exists to state that invariant in one place next to the
+    // type list, and is used by the rules tests as executable documentation.
+    function isSystemReply() {
+      return request.resource.data.type == 'system'
+        && request.resource.data.senderRole == 'system';
+    }
+
+    // A media message carries a `media` map. Exactly one of the four media
+    // types must have it; text/project/request must never carry one.
+    //
+    // `request.resource.data.media` ERRORS when the field is absent, so every
+    // read of it goes through `.get('media', null)`. Without that, plain
+    // text/project/request messages would all be rejected.
+    //
+    // The 20 MB ceiling mirrors the Telegram getFile download limit, so a
+    // stored message can always be read back.
+    //
+    // Firestore rules functions are expressions only (no `if` / `return`
+    // statements), so each check is one `&&` term. `&&` short-circuits, which
+    // is what keeps `m.fileId` from erroring when `m` is not a map: the
+    // `m is map` term always comes first.
+    function validMedia() {
+      let m = request.resource.data.get('media', null);
+      return m == null
+        || (
+          m is map
+          && m.keys().hasAll(['fileId', 'fileName', 'mime', 'size'])
+          && m.keys().hasOnly([
+            'fileId',
+            'thumbFileId',
+            'fileName',
+            'mime',
+            'size',
+            'durationMs'
+          ])
+          && m.fileId is string
+          && m.fileId.size() > 0
+          && m.fileId.size() <= 200
+          && m.fileName is string
+          && m.fileName.size() <= 200
+          && m.mime is string
+          && m.mime.size() <= 100
+          && m.size is int
+          && m.size >= 1
+          && m.size <= 20971520
+          && (!('thumbFileId' in m)
+            || (m.thumbFileId is string && m.thumbFileId.size() <= 200))
+          && (!('durationMs' in m)
+            || (m.durationMs is int && m.durationMs >= 0 && m.durationMs <= 3600000))
+        );
+    }
+
+    function mediaConsistentWithType() {
+      let m = request.resource.data.get('media', null);
+      return (
+        request.resource.data.type in ['image', 'voice', 'video', 'file']
+        && m != null
+      ) || (
+        !(request.resource.data.type in ['image', 'voice', 'video', 'file'])
+        && m == null
+      );
+    }
+
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if isOwner()
+        || (request.auth != null && request.auth.uid == chatId);
+
+      // Messages are immutable: create only, never edited.
+      allow create: if request.auth != null
+        // `hasOnly`, NOT `hasAll`. The first six keys are always present; the
+        // last four are the optional payload groups the repository writes for a
+        // specific message kind (media, project card, request card, reply
+        // quote). `hasAll` placed no bound on EXTRA keys, so a client could
+        // attach arbitrary top-level fields to any message it created. The
+        // explicit list below is exactly what `chat_repository.dart` writes, so
+        // nothing legitimate is lost.
+        && request.resource.data.keys().hasOnly([
+          'senderUid',
+          'senderRole',
+          'type',
+          'text',
+          'createdAt',
+          'readByOther',
+          'media',
+          'project',
+          'request',
+          'replyTo'
+        ])
+        && request.resource.data.keys().hasAll([
+          'senderUid',
+          'senderRole',
+          'type',
+          'text',
+          'createdAt',
+          'readByOther'
+        ])
+        // Forces FieldValue.serverTimestamp(); nobody can back-date a message.
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 1000
+        && validMessageType()
+        && validMedia()
+        && mediaConsistentWithType()
+        && (
+          // The owner may open any chat, but writes as himself only.
+          (isOwner()
+            && request.resource.data.senderRole == 'owner'
+            && request.resource.data.senderUid == request.auth.uid)
+          ||
+          // A student writes only inside their own chat, as themselves.
+          (!isOwner()
+            && request.auth.uid == chatId
+            && request.resource.data.senderUid == request.auth.uid
+            && request.resource.data.senderRole == 'student')
+        );
+
+      // Read receipts only. Each side may flag the OTHER side's messages, which
+      // is what turns a single tick into a double tick.
+      allow update: if request.resource.data.diff(resource.data)
+                      .affectedKeys().hasOnly(['readByOther'])
+        && (
+          (isOwner() && resource.data.senderRole == 'student')
+          || (!isOwner()
+              && request.auth.uid == chatId
+              && resource.data.senderRole == 'owner')
+        );
+
+      // Nobody edits messages. The owner may delete one for moderation.
+      //
+      // RELEASED (Step 9): a student may additionally erase only the messages
+      // THEY SENT. `resource.data.senderUid == request.auth.uid` is the point of
+      // this rule — without it a student could delete the owner's replies out
+      // of their own conversation, which is erasure of somebody else's data.
+      //
+      // Consequence, accepted and documented in docs/delete-account.html: after
+      // a student erases their account, the owner's replies in that chat remain
+      // as orphan message documents. They are unreachable (the chat document
+      // and its read rule are gone) and are swept by
+      // tool/purge-orphan-chats.mjs.
+      allow delete: if isOwner()
+        || (request.auth != null
+            && request.auth.uid == chatId
+            && resource.data.senderUid == request.auth.uid
+            && isErasingSelf());
+    }
+  }
+}

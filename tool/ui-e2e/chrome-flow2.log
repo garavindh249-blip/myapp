@@ -1,0 +1,201 @@
+﻿chrome.exe : 
+At line:1 char:1
++ & "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-de ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+DevTools listening on ws://127.0.0.1:58187/devtools/browser/6b27bd9d-a68e-4094-96bc-0a3131e769c8
+Created TensorFlow Lite XNNPACK delegate for CPU.
+[14324:6012:1015/221459.332:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221459.543:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221459.957:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221500.561:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221501.373:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221502.386:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221503.399:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221504.414:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221505.421:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221506.429:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221507.432:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221508.435:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221509.449:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221510.464:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221511.465:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221512.466:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221513.481:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221514.106:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221514.308:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221514.494:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221514.713:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221515.321:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221515.507:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221516.132:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221516.519:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221517.148:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221517.534:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221518.163:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221518.536:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221519.176:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221519.537:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221520.182:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221520.538:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221521.191:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221521.553:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221522.208:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221522.568:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221523.221:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221523.579:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221524.223:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221524.594:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221525.236:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221525.610:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221526.250:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221526.624:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221527.263:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221527.634:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221528.274:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221528.650:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221529.117:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221529.285:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221529.331:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221529.736:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221530.298:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221530.344:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221531.150:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221531.305:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221532.164:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221532.308:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221533.167:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221533.323:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:16620:1015/221534.176:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221534.330:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221535.178:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221535.334:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221536.183:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221536.342:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:16620:1015/221537.186:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221537.357:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221538.201:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221538.359:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221539.217:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221539.373:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221540.219:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221540.375:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221541.233:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221541.387:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221542.240:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221542.398:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221543.243:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221543.413:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221544.255:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221545.268:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221546.272:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221547.274:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221548.283:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221549.315:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221550.327:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:16620:1015/221551.339:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221552.352:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221553.366:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221554.375:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221555.385:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)
+[14324:6012:1015/221556.394:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:6012:1015/221557.397:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe server 
+process 17584: Access is denied. (0x5)
+[14324:16620:1015/221558.412:ERROR:chrome\updater\ipc\update_service_dialer_win.cc:77] Failed to open named pipe 
+server process 17584: Access is denied. (0x5)

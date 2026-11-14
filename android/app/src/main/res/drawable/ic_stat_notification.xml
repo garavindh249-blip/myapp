@@ -1,0 +1,45 @@
+<!--
+  Notification SMALL icon (Step 9).
+
+  This is the icon Android draws in the status bar. The launcher icon is NOT
+  correct here: the system renders this one as a flat SILHOUETTE, so a
+  full-colour square appears as a featureless blob, and a white glyph on a
+  white background disappears entirely.
+
+  Requirements for a status-bar icon:
+    - pure white on TRANSPARENT (the system tints and masks it);
+    - a simple, solid shape that reads at 24dp;
+    - no colour, no gradient, no soft edges.
+
+  This is the graduation cap glyph only, inset inside the 24dp canvas.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+
+    <!-- Cap board: a diamond, drawn as a filled path so it scales cleanly. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,4.2 L22,9 L12,13.8 L2,9 Z" />
+
+    <!-- Board thickness under the front edges. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,9 L12,13.8 L22,9 L22,10.8 L12,15.6 L2,10.8 Z" />
+
+    <!-- Head block under the cap. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.4,13.6 L14.6,13.6 L14.6,16.8 A1.2,1.2 0 0,1 13.4,18 L10.6,18 A1.2,1.2 0 0,1 9.4,16.8 Z" />
+
+    <!-- Tassel cord and knot on the right. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.6,10.6 L19.5,10.6 L19.5,16.6 L18.6,16.6 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M19.05,16.2 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+</vector>

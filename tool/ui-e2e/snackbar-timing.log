@@ -1,0 +1,6 @@
+﻿isolate=isolates/5002605314251403 library=package:myapp/features/payments/presentation/pay_to_claim_button.dart
+t=+0ms PRESENT [Saved as index.zip || Downloading...]
+t=+8466ms PRESENT [Saved as index.zip || Saved as index.zip (19.7 MB) || Downloading... || Saved as index.zip (19.7 MB)]
+t=+8739ms PRESENT [Saved as index.zip || Saved as index.zip (19.7 MB) || Saved as index.zip || Saved as index.zip (19.7 MB)]
+t=+14295ms PRESENT [Saved as index.zip || Saved as index.zip]
+summary: polls=577 avgLatencyMs=54 longestPresentMs=130812 (~130.8s)

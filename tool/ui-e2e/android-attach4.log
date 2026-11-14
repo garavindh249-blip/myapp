@@ -1,0 +1,13 @@
+﻿Waiting for a connection from Flutter on sdk gphone64 x86 64...
+Syncing files to device sdk gphone64 x86 64...                     35.9s
+
+Flutter run key commands.
+r Hot reload. 
+R Hot restart.
+h List all available interactive commands.
+c Clear the screen
+q Quit (terminate the application on the device).
+
+A Dart VM Service on sdk gphone64 x86 64 is available at: http://127.0.0.1:60294/S13e2R6gb3o=/
+The Flutter DevTools debugger and profiler on sdk gphone64 x86 64 is available at: http://127.0.0.1:60294/S13e2R6gb3o=/devtools/?uri=ws://127.0.0.1:60294/S13e2R6gb3o=/ws
+Lost connection to device.

@@ -1,0 +1,77 @@
+# Supabase project configuration.
+#
+# The one setting that matters here is `verify_jwt = false` on every function
+# this app calls.
+#
+# WHY. These functions authenticate the caller themselves with a FIREBASE ID
+# token, which they verify against Google's signing keys and then use as a
+# Firestore credential so the project's security rules decide what the caller
+# may read. Supabase's own gateway gate is a different mechanism: with
+# `verify_jwt = true` (the platform default when nothing is configured) the
+# gateway rejects any request that does not carry a SUPABASE JWT in the
+# Authorization header, before the function's own code runs. This app has no
+# Supabase user accounts and sends only a Firebase token, so every call would
+# fail with a bare 401 at the gateway and the function would never execute.
+#
+# Pinning it here makes the setting part of the repository instead of an
+# invisible toggle in the dashboard.
+#
+# Deploy with:  supabase functions deploy <name> --project-ref wrqyamizvkvrkwifcbjv --no-verify-jwt --use-api
+
+project_id = "wrqyamizvkvrkwifcbjv"
+
+[functions.notify-push]
+verify_jwt = false
+
+# Push delivery (Step 10). Authenticates the caller with a FIREBASE ID token
+# instead of a Supabase JWT, for the same reason as the functions above: this
+# app has no Supabase user accounts.
+[functions.register-token]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false
+
+[functions.telegram-upload]
+verify_jwt = false
+
+[functions.telegram-file]
+verify_jwt = false
+
+# ---------------------------------------------------------------------------
+# PAYMENTS. All of these also verify a FIREBASE ID token themselves, EXCEPT the
+# webhook, which is called by Razorpay rather than by the app and authenticates
+# with an HMAC signature over the raw request body instead.
+# ---------------------------------------------------------------------------
+
+# Creates a TEST-mode Razorpay order. The price comes from the server-side
+# project document; the request body carries only a projectId.
+[functions.razorpay-create-order]
+verify_jwt = false
+
+# Verifies the checkout signature AND reconciles the payment against Razorpay's
+# own API before the purchase is ever marked verified.
+[functions.razorpay-verify-payment]
+verify_jwt = false
+
+# Reads the caller's own purchase state, so the app can tell whether to offer
+# "Download Project" or "Pay to Claim" after a payment or an app restart.
+[functions.purchase-status]
+verify_jwt = false
+
+# Streams a purchased project's ZIP. Re-checks that the authenticated student
+# owns a VERIFIED purchase; authentication alone is not sufficient.
+[functions.project-download]
+verify_jwt = false
+
+# Creates the automatic "Pay to Claim" reply exactly once, at a deterministic
+# message id. Called by the client after the student's message is persisted.
+[functions.project-auto-reply]
+verify_jwt = false
+
+# Called by RAZORPAY, not by the app. Authenticates with the X-Razorpay-Signature
+# HMAC over the raw body, and fails closed when RAZORPAY_WEBHOOK_SECRET is unset.
+[functions.razorpay-webhook]
+verify_jwt = false
+
+

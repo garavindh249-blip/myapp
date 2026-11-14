@@ -1,0 +1,19 @@
+﻿[+13.1s]    [click] Skip login
+[+25.7s]    [click] Collection
+[+34.4s]    [click] Buy for "Buy
+Blood Donation Management Website
+Γé╣1,500"
+[+47.0s]    [click] Pay to Claim
+[+47.1s]    [req] POST razorpay-create-order body={"projectId": "2flO5UXTPQoOs4nlS4o4"}
+[+54.4s]    [res] 200 razorpay-create-order body={"orderId":"order_ToHM5kNXT925gP","amountPaise":150000,"currency":"INR","projectId":"2flO5UXTPQoOs4nlS4o4","projectTitle":"Blood Donation Management Website","keyId":"rzp_test_TmzmcqpZUIfOm6","prefillName":"","prefillEmail":"","testMode":true}
+[+66.0s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-01-checkout-open.png
+FAIL - Razorpay checkout frame is live (real iframe, not chrome-error)
+FAIL - Payment flow reached a terminal state (no razorpay frame)
+[+66.1s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-99-failure.png
+[+66.1s]    [visible] ["PS\nProject Support\nAsk about any projectNotificationsChat optionsTodayAttach","PS\nProject Support\nAsk about any projectNotificationsChat options","Notifications","Chat options","Today","Admin\nThank you for your interest! To get this project, please complete the payment below.\nBlood Donation Management Website\nΓé╣1500","Opening payment...","Attach","Send"]
+[+66.1s] 
+==== UPI PAY CHECKS: 0/2 passed ====
+[+66.1s]    create-order statuses=[200] verify statuses=[]
+[+66.1s]    razorpay api requests=["GET /v1/checkout/public"]
+[+66.1s]   FAIL  Razorpay checkout frame is live (real iframe, not chrome-error)
+[+66.1s]   FAIL  Payment flow reached a terminal state :: no razorpay frame

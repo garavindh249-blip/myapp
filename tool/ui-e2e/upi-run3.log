@@ -1,0 +1,35 @@
+﻿[+13.6s]    [click] Skip login
+[+22.6s]    [click] Collection
+[+26.5s]    [click] Buy for "Buy
+Blood Donation Management Website
+Γé╣1,500"
+[+35.9s]    [click] Pay to Claim
+[+36.0s]    [req] POST razorpay-create-order body={"projectId": "2flO5UXTPQoOs4nlS4o4"}
+[+39.7s]    [res] 200 razorpay-create-order body={"orderId":"order_ToHQkisCNIWyM0","amountPaise":150000,"currency":"INR","projectId":"2flO5UXTPQoOs4nlS4o4","projectTitle":"Blood Donation Management Website","keyId":"rzp_test_TmzmcqpZUIfOm6","prefillName":"","prefillEmail":"","testMode":true}
+[+49.8s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-01-checkout-open.png
+PASS - Razorpay checkout frame is live (real iframe, not chrome-error)
+[+73.2s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.2s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.2s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.3s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.3s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.3s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.3s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+73.3s]    [console.error] Failed to load resource: net::ERR_CONNECTION_REFUSED
+[+101.3s]    [pay] contact 8123456789 accepted
+PASS - Razorpay accepted a contact number
+[+121.6s]    [pay] no upi tile; testids: ["checkout-v2-container","scroll-container","nav-back","","merchantName","account-button-wrapper","account-menu-btn","overview-container","summary-card","summary-card-body","summary-amount","summary-amount-fallback","contact-sidebar-widget","main-container","title","checkout-more-options","checkout-close","screen-container","offer-container","card","Cards","instrument-stack","netbanking","Netbanking","wallet","Wallet","secured-by-razorpay","bottom-cta","fiduciary-consent-callout","manage-fiduciary-consent","bottom-cta-amount","bottom-cta-amount-fallback","bottom-cta-button"]
+[+125.8s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-02-method.png
+[+125.8s]    [pay] after upi method: S Student Project Price Summary Γé╣ 0 1 2 3 4 5 6 7 8 9 0 , 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 Using as +91 81234 56789 Payment Options All Payment Options Cards Netbanking Wallet Secured by ΓÇó Account & Terms By proceeding, I agree to RazorpayΓÇÖs Privacy Notice ΓÇó Edit Preferences Γé╣ 0 1 2 3 4 5 6 7 8 9 0 , 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0 0 1 2 3 4 5 6 7 8 9 0
+[+138.2s]    [pay] no UPI VPA field found
+[+232.7s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-05-waiting-unlock.png
+FAIL - App shows server-verified success (Congratulations / Download Project) (no success copy within ~2min)
+[+327.9s]    [shot] C:\Users\Aravindh\Desktop\app\myapp\tool\ui-e2e\shots\upi-06-unlocked.png
+[+327.9s]    [pay] visible after payment: ["PS\nProject Support\nAsk about any projectNotificationsChat optionsTodayAttach","PS\nProject Support\nAsk about any projectNotificationsChat options","Notifications","Chat options","Today","Admin\nThank you for your interest! To get this project, please complete the payment below.\nBlood Donation Management Website\nΓé╣1500","Opening payment...","Attach","Send"]
+[+327.9s] 
+==== UPI PAY CHECKS: 2/3 passed ====
+[+328.0s]    create-order statuses=[200] verify statuses=[]
+[+328.0s]    razorpay api requests=["GET /v1/checkout/public","POST /v2/standard_checkout/preferences","POST /v1/standard_checkout/checkout/prefill/encrypt","GET /v1/standard_checkout/checkout/preferred_methods"]
+[+328.0s]   PASS  Razorpay checkout frame is live (real iframe, not chrome-error)
+[+328.0s]   PASS  Razorpay accepted a contact number
+[+328.0s]   FAIL  App shows server-verified success (Congratulations / Download Project) :: no success copy within ~2min
