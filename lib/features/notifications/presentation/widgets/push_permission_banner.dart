@@ -163,28 +163,33 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
 
   Widget _buildBanner(BuildContext context) {
     final denied = _permission == PushPermission.denied;
+    final scheme = Theme.of(context).colorScheme;
 
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.fromLTRB(12, 8, 12, 0),
-      padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
+      margin: EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
-        color: Color(0xFFF1F0FE),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Color(0xFFDCD9FA)),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.notifications_active_outlined,
-            size: 20,
-            color: Color(0xFF4F46E5),
+          Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.notifications_active_outlined,
+              size: 20,
+              color: scheme.primary,
+            ),
           ),
           SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   denied
@@ -193,7 +198,7 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1E1B2E),
+                    color: scheme.onSurface,
                   ),
                 ),
                 SizedBox(height: 2),
@@ -206,34 +211,41 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.35,
-                    color: Color(0xFF6B6B80),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-                SizedBox(height: 6),
+                SizedBox(height: 10),
                 // Denied can only be fixed in the OS settings; otherwise this
                 // is the gesture Chrome requires.
                 if (denied)
-                  TextButton(
+                  FilledButton.tonal(
                     onPressed: _openSettings,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(0, 48),
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     child: Text(
                       'Open settings',
-                      style: TextStyle(fontSize: 13),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   )
                 else
-                  TextButton(
+                  FilledButton.tonal(
                     onPressed: _busy ? null : _askManually,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(0, 48),
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
-                    child: Text('Turn on', style: TextStyle(fontSize: 13)),
+                    child: Text(
+                      'Turn on',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
                   ),
               ],
             ),
@@ -241,7 +253,7 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
           IconButton(
             onPressed: () => setState(() => _dismissed = true),
             icon: Icon(Icons.close, size: 18),
-            color: Color(0xFF6B6B80),
+            color: scheme.onSurfaceVariant,
             visualDensity: VisualDensity.compact,
             tooltip: 'Dismiss',
           ),

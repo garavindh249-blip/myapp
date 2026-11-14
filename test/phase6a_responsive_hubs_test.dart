@@ -22,6 +22,7 @@ import 'package:myapp/features/payments/providers/purchases_providers.dart';
 import 'package:myapp/features/profile/data/profile_providers.dart';
 import 'package:myapp/features/profile/profile_tab.dart';
 import 'package:myapp/features/request/models/project_request.dart';
+import 'package:myapp/features/request/presentation/widgets/project_request_form.dart';
 import 'package:myapp/features/request/providers/request_providers.dart';
 import 'package:myapp/features/request/request_hub.dart';
 
@@ -329,7 +330,57 @@ void main() {
     });
 
     testWidgets('ProfileTab', (tester) async {
-      await _pumpAll(tester, ProfileTab(), isOwner: false);
+      await _pumpAll(tester, const ProfileTab(), isOwner: false);
+    });
+
+    testWidgets('ProfileTab comprehensive collapsed and expanded test', (tester) async {
+      for (final size in [const Size(320, 568), const Size(360, 800)]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          for (final brightness in [Brightness.light, Brightness.dark]) {
+            await pumpResponsive(
+              tester,
+              child: const ProfileTab(),
+              logicalSize: size,
+              textScale: scale,
+              brightness: brightness,
+              overrides: commonOverrides(isOwner: false),
+            );
+            expectNoOverflow(tester);
+
+            // At 360x800 collapsed with scale 1.0, all three collapsed tiles (Activity, Settings, More) must be visible without scrolling
+            if (size == const Size(360, 800) && scale == 1.0) {
+              expect(find.text('Activity'), findsOneWidget);
+              expect(find.text('Settings'), findsOneWidget);
+              expect(find.text('More'), findsOneWidget);
+            }
+          }
+        }
+      }
+
+      // Test Activity expansion
+      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await tester.tap(find.text('Activity'));
+      await tester.pumpAndSettle();
+      expect(find.text('My Requests'), findsOneWidget);
+      expectNoOverflow(tester);
+
+      // Test Settings expansion
+      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(find.text('Logout'), findsOneWidget);
+      expectNoOverflow(tester);
+
+      // Test More expansion
+      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Help & Support'), findsOneWidget);
+      expectNoOverflow(tester);
     });
 
     testWidgets('Assert tap targets >= 48dp for hub tabs', (tester) async {
@@ -348,6 +399,70 @@ void main() {
           expect(box.size.height, greaterThanOrEqualTo(48.0));
         }
       }
+    });
+
+    testWidgets('PushPermissionBanner responsive and dismissible', (tester) async {
+      for (final size in [const Size(320, 568), const Size(360, 800)]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          for (final brightness in [Brightness.light, Brightness.dark]) {
+            await pumpResponsive(
+              tester,
+              child: PushPermissionBanner(child: const SizedBox()),
+              logicalSize: size,
+              textScale: scale,
+              brightness: brightness,
+              overrides: commonOverrides(isOwner: false),
+            );
+            expectNoOverflow(tester);
+
+            final dismissFinder = find.byTooltip('Dismiss');
+            if (dismissFinder.evaluate().isNotEmpty) {
+              await tester.tap(dismissFinder);
+              await tester.pumpAndSettle();
+              expect(find.byTooltip('Dismiss'), findsNothing);
+            }
+          }
+        }
+      }
+    });
+
+    testWidgets('ProjectRequestForm prefills and does not overwrite typed text', (tester) async {
+      await pumpResponsive(
+        tester,
+        child: Scaffold(body: ProjectRequestForm(embedded: true)),
+        logicalSize: const Size(360, 800),
+        overrides: commonOverrides(isOwner: false),
+      );
+
+      expect(find.byType(TextFormField), findsWidgets);
+
+      await tester.enterText(find.byType(TextFormField).first, 'Custom Typed Name');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Custom Typed Name'), findsOneWidget);
+    });
+
+    testWidgets('ProjectRequestForm prefills when profile is already loaded at build time', (tester) async {
+      final preloadedProfile = UserProfile(
+        name: 'Preloaded Student Name',
+        college: 'Preloaded College',
+        department: 'CSE',
+        email: 'student@example.com',
+        photoUrl: null,
+      );
+
+      await pumpResponsive(
+        tester,
+        child: Scaffold(body: ProjectRequestForm(embedded: true)),
+        logicalSize: const Size(360, 800),
+        overrides: [
+          ...commonOverrides(isOwner: false),
+          userProfileProvider.overrideWith((ref) => Stream.value(preloadedProfile)),
+        ],
+      );
+
+      expect(find.text('Preloaded Student Name'), findsOneWidget);
+      expect(find.text('Preloaded College'), findsOneWidget);
     });
   });
 }

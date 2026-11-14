@@ -40,8 +40,12 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
   void _prefillFromProfile() {
     final profile = ref.read(userProfileProvider).valueOrNull;
     if (profile != null) {
-      _nameController.text = profile.name;
-      _collegeController.text = profile.college;
+      if (_nameController.text.isEmpty) {
+        _nameController.text = profile.name;
+      }
+      if (_collegeController.text.isEmpty) {
+        _collegeController.text = profile.college;
+      }
     }
   }
 
@@ -225,6 +229,18 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(userProfileProvider, (previous, next) {
+      final profile = next.valueOrNull;
+      if (profile != null) {
+        if (_nameController.text.isEmpty) {
+          _nameController.text = profile.name;
+        }
+        if (_collegeController.text.isEmpty) {
+          _collegeController.text = profile.college;
+        }
+      }
+    });
+
     final isPhone = MediaQuery.sizeOf(context).width < 600;
 
     final formFields = <Widget>[
