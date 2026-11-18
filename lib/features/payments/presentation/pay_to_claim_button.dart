@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../data/payment_api.dart' show PurchaseStatus;
 import '../providers/payment_providers.dart';
 import 'project_download_action.dart';
 import 'purchase_success_dialog.dart';
@@ -307,7 +306,6 @@ class _BuyActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final accent = AppTheme.moneyActionOf(context);
     final foreground = AppTheme.moneyActionOnOf(context);
     final labelText = (amountLabel != null && amountLabel!.isNotEmpty)
