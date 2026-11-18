@@ -115,6 +115,37 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
     return (screenH * 0.40).clamp(160.0, 260.0);
   }
 
+  Widget _appBarButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color? color,
+    Color? backgroundColor,
+    String? tooltip,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Center(
+        child: Material(
+          color: backgroundColor ?? scheme.scrim.withValues(alpha: 0.35),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Center(
+                child: Icon(icon, size: 18, color: color ?? AppTheme.onMedia),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final project = widget.project;
@@ -134,33 +165,19 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                   pinned: true,
                   backgroundColor: scheme.surface,
                   surfaceTintColor: scheme.surface,
-                  leading: IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.scrim.withValues(alpha: 0.35),
-                      foregroundColor: AppTheme.onMedia,
-                    ),
-                    icon: const Icon(Icons.arrow_back),
+                  leading: _appBarButton(
+                    icon: Icons.arrow_back,
                     onPressed: () => context.pop(),
                   ),
                   actions: [
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.scrim.withValues(alpha: 0.35),
-                        foregroundColor: AppTheme.onMedia,
-                      ),
+                    _appBarButton(
+                      icon: saved ? Icons.bookmark : Icons.bookmark_border,
+                      color: saved ? AppTheme.brandGold : AppTheme.onMedia,
                       onPressed: () => _toggleSaved(project, saved),
-                      icon: Icon(
-                        saved ? Icons.bookmark : Icons.bookmark_border,
-                        color: saved ? AppTheme.brandGold : Colors.white,
-                      ),
                     ),
                     if (isOwner)
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: scheme.scrim.withValues(alpha: 0.35),
-                          foregroundColor: AppTheme.onMedia,
-                        ),
-                        icon: const Icon(Icons.edit_outlined),
+                      _appBarButton(
+                        icon: Icons.edit_outlined,
                         onPressed: () =>
                             context.push('/upload', extra: project),
                       ),
@@ -293,12 +310,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       ),
                     ],
                     SizedBox(height: 16),
-                    Text(
-                      project.shortDescription,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                    _ExpandableShortDescription(description: project.shortDescription),
                     // Preview gallery. Renders nothing when the project has no
                     // previews, so legacy and cover-only projects look unchanged.
                     if (project.galleryImages.isNotEmpty) ...[
@@ -325,27 +337,35 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       SizedBox(height: 24),
                       _SectionTitle(title: 'Key Features'),
                       SizedBox(height: 12),
-                      ...project.features.map(
-                        (feature) => Padding(
-                          padding: EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.check_circle,
-                                size: 18,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  feature,
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: project.features.map((feature) {
+                          return Container(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainer,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: scheme.outlineVariant),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_circle_outline, size: 16, color: scheme.primary),
+                                SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    feature,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ],
 
@@ -455,6 +475,49 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ExpandableShortDescription extends StatefulWidget {
+  final String description;
+
+  const _ExpandableShortDescription({required this.description});
+
+  @override
+  State<_ExpandableShortDescription> createState() => _ExpandableShortDescriptionState();
+}
+
+class _ExpandableShortDescriptionState extends State<_ExpandableShortDescription> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.description,
+          maxLines: _expanded ? null : 3,
+          overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (widget.description.length > 120 || '\n'.allMatches(widget.description).length > 2) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(_expanded ? 'Show less' : 'Read more'),
+          ),
+        ],
+      ],
     );
   }
 }

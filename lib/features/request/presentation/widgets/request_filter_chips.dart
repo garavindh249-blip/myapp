@@ -39,7 +39,7 @@ class RequestFilterChips extends StatelessWidget {
             isSelected: selected == null,
             onTap: () => onChanged(null),
           ),
-          for (final status in RequestStatus.filterOrder) ...[
+          for (final status in [...RequestStatus.filterOrder, 'Needs review']) ...[
             SizedBox(width: 8),
             _chip(
               context,

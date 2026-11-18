@@ -41,7 +41,14 @@ const repoRoot = join(here, '..', '..', '..');
 
 const RULES = readFileSync(join(repoRoot, 'firestore.rules'), 'utf8');
 
-const OWNER_EMAIL = 'garavindh249@gmail.com';
+// Keep in sync with `isOwner()` in firestore.rules and `ownerEmails` in
+// lib/constants/project_constants.dart.
+const OWNER_EMAILS = [
+  'garavindh249@gmail.com',
+  'testing1213@gmail.com',
+];
+
+const OWNER_EMAIL = OWNER_EMAILS[0];
 
 const ownerCtx = (testEnv) =>
   testEnv.authenticatedContext('owner-uid-1', { email: OWNER_EMAIL, email_verified: true });
@@ -765,5 +772,36 @@ describe('Follow-up message increments the owner counter', () => {
       { merge: true },
     );
     await assertSucceeds(batch.commit());
+  });
+});
+
+/**
+ * Every address in OWNER_EMAILS must pass `isOwner()`, and an address that is
+ * NOT in the list must not. This pins the multi-admin list in firestore.rules:
+ * a typo'd or missing address here is exactly how a second admin silently
+ * loses owner access in production.
+ */
+describe('Multi-admin owner list', () => {
+  const ownerCtxWithEmail = (testEnv, email, uid = 'owner-uid-x') =>
+    testEnv.authenticatedContext(uid, { email, email_verified: true });
+
+  OWNER_EMAILS.forEach((email, i) => {
+    it(`O${i}  ${email} can create a project (isOwner() == true)`, async () => {
+      await assertSucceeds(
+        dbAs(ownerCtxWithEmail(testEnv, email, `owner-uid-${i}`))
+          .collection('projects')
+          .doc(`owner-project-${i}`)
+          .set(projectDoc({ createdBy: `owner-uid-${i}` })),
+      );
+    });
+  });
+
+  it(`O${OWNER_EMAILS.length}  an UNLISTED email is denied (isOwner() == false)`, async () => {
+    await assertFails(
+      dbAs(ownerCtxWithEmail(testEnv, 'not-an-admin@example.com', 'owner-uid-x'))
+        .collection('projects')
+        .doc('intruder-project')
+        .set(projectDoc({ createdBy: 'owner-uid-x' })),
+    );
   });
 });

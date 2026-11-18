@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../constants/project_constants.dart';
@@ -105,11 +106,53 @@ final visibleProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
   });
 });
 
-/// Search + category filter applied on top of the visible list.
+enum ProjectSortOption { newest, priceLowToHigh, priceHighToLow }
+
+final projectPriceRangeProvider = StateProvider<RangeValues?>((ref) => null);
+final projectSortOptionProvider = StateProvider<ProjectSortOption>((ref) => ProjectSortOption.newest);
+final selectedTechnologiesProvider = StateProvider<Set<String>>((ref) => {});
+final onlyAvailableProvider = StateProvider<bool>((ref) => false);
+
+final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
+  final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? [];
+  if (visible.isEmpty) return (0.0, 1000.0);
+  double minP = visible.first.price.toDouble();
+  double maxP = visible.first.price.toDouble();
+  for (final p in visible) {
+    if (p.price < minP) minP = p.price.toDouble();
+    if (p.price > maxP) maxP = p.price.toDouble();
+  }
+  if (minP == maxP) {
+    maxP = minP + 500.0;
+  }
+  return (minP, maxP);
+});
+
+final availableTechnologiesProvider = Provider<List<String>>((ref) {
+  final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? [];
+  final counts = <String, int>{};
+  for (final p in visible) {
+    for (final t in p.technologies) {
+      final trimmed = t.trim();
+      if (trimmed.isNotEmpty) {
+        counts[trimmed] = (counts[trimmed] ?? 0) + 1;
+      }
+    }
+  }
+  final sorted = counts.keys.toList()
+    ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  return sorted.take(12).toList();
+});
+
+/// Search + category + filters + sort applied on top of the visible list.
 final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
   final visible = ref.watch(visibleProjectsProvider);
   final query = ref.watch(searchQueryProvider).trim().toLowerCase();
   final category = ref.watch(selectedCategoryProvider);
+  final priceRange = ref.watch(projectPriceRangeProvider);
+  final sortOption = ref.watch(projectSortOptionProvider);
+  final selectedTechs = ref.watch(selectedTechnologiesProvider);
+  final onlyAvailable = ref.watch(onlyAvailableProvider);
 
   return visible.whenData((projects) {
     var result = projects;
@@ -126,6 +169,34 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
             p.projectType.toLowerCase().contains(query) ||
             p.shortDescription.toLowerCase().contains(query);
       }).toList();
+    }
+
+    if (priceRange != null) {
+      result = result.where((p) => p.price >= priceRange.start && p.price <= priceRange.end).toList();
+    }
+
+    if (selectedTechs.isNotEmpty) {
+      result = result.where((p) {
+        return p.technologies.any((t) => selectedTechs.contains(t.trim()));
+      }).toList();
+    }
+
+    if (onlyAvailable) {
+      result = result.where((p) => p.available).toList();
+    }
+
+    // Sort
+    result = List<Project>.from(result);
+    switch (sortOption) {
+      case ProjectSortOption.newest:
+        result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+      case ProjectSortOption.priceLowToHigh:
+        result.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case ProjectSortOption.priceHighToLow:
+        result.sort((a, b) => b.price.compareTo(a.price));
+        break;
     }
 
     return result;

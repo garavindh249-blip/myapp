@@ -100,42 +100,55 @@ class ProjectCard extends ConsumerWidget {
                     Positioned(
                       top: 4,
                       right: 4,
-                      child: Material(
-                        color: scheme.scrim.withValues(alpha: 0.35),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () async {
-                            try {
-                              final newState = !saved;
-                              await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context)
-                                  ..clearSnackBars()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text(newState ? 'Saved' : 'Removed from saved'),
-                                      duration: const Duration(seconds: 2),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final screenW = MediaQuery.sizeOf(context).width;
+                              final circleSize = screenW < 600 ? 32.0 : 40.0;
+                              return Material(
+                                color: scheme.scrim.withValues(alpha: 0.35),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () async {
+                                    try {
+                                      final newState = !saved;
+                                      await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                          ..clearSnackBars()
+                                          ..showSnackBar(
+                                            SnackBar(
+                                              content: Text(newState ? 'Saved' : 'Removed from saved'),
+                                              duration: const Duration(seconds: 2),
+                                            ),
+                                          );
+                                      }
+                                    } catch (e) {
+                                      debugPrint('Could not update saved project: $e');
+                                    }
+                                  },
+                                  child: SizedBox(
+                                    width: circleSize,
+                                    height: circleSize,
+                                    child: Center(
+                                      child: AnimatedScale(
+                                        scale: saved ? 1.15 : 1.0,
+                                        duration: const Duration(milliseconds: 150),
+                                        child: Icon(
+                                          saved ? Icons.bookmark : Icons.bookmark_border,
+                                          size: 18,
+                                          color: saved ? AppTheme.brandGold : Colors.white,
+                                        ),
+                                      ),
                                     ),
-                                  );
-                              }
-                            } catch (e) {
-                              debugPrint('Could not update saved project: $e');
-                            }
-                          },
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            child: Center(
-                              child: AnimatedScale(
-                                scale: saved ? 1.15 : 1.0,
-                                duration: const Duration(milliseconds: 150),
-                                child: Icon(
-                                  saved ? Icons.bookmark : Icons.bookmark_border,
-                                  size: 20,
-                                  color: saved ? AppTheme.brandGold : Colors.white,
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
                         ),
                       ),

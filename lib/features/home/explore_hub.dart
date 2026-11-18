@@ -1,27 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../shared/widgets/hub_tab_bar.dart';
-import '../../shared/widgets/lazy_indexed_stack.dart';
+import '../../constants/project_constants.dart';
+import '../../core/theme/app_theme.dart';
 import '../collection/collection_tab.dart';
 import '../collection/presentation/widgets/collection_cat_chips.dart';
 import '../collection/presentation/widgets/collection_grid.dart';
 import '../collection/presentation/widgets/owner_upload_button.dart';
 import '../collection/providers/collection_providers.dart';
 import '../notifications/presentation/widgets/notification_bell.dart';
-import '../payments/providers/purchases_providers.dart';
-import '../profile/data/profile_providers.dart';
 
 /// Tab 1: Explore.
-///
-/// Every user gets the same first tab. The sub-options are:
-///   0. All Projects — the existing Collection tab (search + category chips).
-///   1. Saved       — the existing Saved Projects page, without its own app bar.
-///   2. Purchased   — the existing My Purchases page, without its own app bar.
-///
-/// The hub owns the app bar, actions, the search field and the top safe area.
-/// Embedded child content does not render its own title/actions so there is no
-/// double header.
 class ExploreHub extends ConsumerStatefulWidget {
   const ExploreHub({super.key});
 
@@ -30,7 +20,6 @@ class ExploreHub extends ConsumerStatefulWidget {
 }
 
 class _ExploreHubState extends ConsumerState<ExploreHub> {
-  int _index = 0;
   final _searchController = TextEditingController();
 
   @override
@@ -49,92 +38,22 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     ref.read(searchQueryProvider.notifier).state = _searchController.text.trim();
   }
 
-  String get _placeholder {
-    switch (_index) {
-      case 1:
-        return 'Search saved...';
-      case 2:
-        return 'Search purchases...';
-      default:
-        return 'Search projects...';
-    }
+  int _getActiveFilterCount() {
+    int count = 0;
+    if (ref.read(selectedCategoryProvider) != null) count++;
+    if (ref.read(projectPriceRangeProvider) != null) count++;
+    count += ref.read(selectedTechnologiesProvider).length;
+    if (ref.read(onlyAvailableProvider)) count++;
+    if (ref.read(projectSortOptionProvider) != ProjectSortOption.newest) count++;
+    return count;
   }
 
-  Widget _savedFilteredTab() {
-    final query = ref.watch(searchQueryProvider);
-    final savedAsync = ref.watch(savedProjectsProvider);
-
-    return savedAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('Could not load saved projects')),
-      data: (projects) {
-        final filtered = query.isEmpty
-            ? projects
-            : projects
-                .where((p) =>
-                    p.title.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-        if (filtered.isEmpty && query.isNotEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('No saved projects match "$query"'),
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(savedProjectsProvider);
-            ref.invalidate(savedProjectIdsProvider);
-          },
-          child: Column(
-            children: [
-              Expanded(
-                child: CollectionGrid(
-                  projects: filtered,
-                  noResults: query.isNotEmpty && filtered.isEmpty,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _purchasedFilteredTab() {
-    final query = ref.watch(searchQueryProvider);
-    final purchasesAsync = ref.watch(myPurchasesProvider);
-
-    return purchasesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('Could not load your purchases')),
-      data: (items) {
-        final filtered = query.isEmpty
-            ? items
-            : items
-                .where((item) =>
-                    item.title.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-        if (filtered.isEmpty && query.isNotEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('No purchases match "$query"'),
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () async => ref.invalidate(myPurchasesProvider),
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: filtered.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) => _PurchaseRow(item: filtered[index]),
-          ),
-        );
-      },
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => const _FilterBottomSheet(),
     );
   }
 
@@ -142,6 +61,23 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   Widget build(BuildContext context) {
     final isOwner = ref.watch(ownerStatusProvider);
     final scheme = Theme.of(context).colorScheme;
+    final activeCount = ref.watch(selectedCategoryProvider) != null ||
+            ref.watch(projectPriceRangeProvider) != null ||
+            ref.watch(selectedTechnologiesProvider).isNotEmpty ||
+            ref.watch(onlyAvailableProvider) ||
+            ref.watch(projectSortOptionProvider) != ProjectSortOption.newest
+        ? 1
+        : 0; // or exact count
+    final filterCount = _getActiveFilterCount();
+    final filteredAsync = ref.watch(filteredProjectsProvider);
+    final category = ref.watch(selectedCategoryProvider);
+    final searchQuery = ref.watch(searchQueryProvider);
+    final priceRange = ref.watch(projectPriceRangeProvider);
+    final techSet = ref.watch(selectedTechnologiesProvider);
+    final onlyAvailable = ref.watch(onlyAvailableProvider);
+    final sortOption = ref.watch(projectSortOptionProvider);
+
+    final projectCount = filteredAsync.valueOrNull?.length ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -151,64 +87,127 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
         automaticallyImplyLeading: false,
         actions: [
           if (isOwner) OwnerUploadButton(),
+          IconButton(
+            icon: const Icon(Icons.bookmark_border),
+            tooltip: 'Saved',
+            onPressed: () => context.push('/saved-projects'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.shopping_bag_outlined),
+            tooltip: 'My purchases',
+            onPressed: () => context.push('/my-purchases'),
+          ),
           NotificationBell(),
         ],
       ),
       body: Column(
         children: [
-          // Search field — always visible, shared across all tabs.
+          // Search row + filter icon button with badge
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: _placeholder,
-                prefixIcon: Icon(Icons.search_rounded, color: scheme.primary),
-                suffixIcon: _searchController.text.trim().isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          ref.read(searchQueryProvider.notifier).state = '';
-                        },
-                      )
-                    : null,
-                isDense: true,
-              ),
-              onChanged: (value) =>
-                  ref.read(searchQueryProvider.notifier).state = value.trim(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // Tab bar — sticks below search while content scrolls inside each tab.
-          HubTabBar(
-            selectedIndex: _index,
-            onSelected: (index) {
-              if (index != _index) setState(() => _index = index);
-            },
-            items: const [
-              HubTabItem(label: 'All Projects'),
-              HubTabItem(label: 'Saved'),
-              HubTabItem(label: 'Purchased'),
-            ],
-          ),
-          // Category chips only on the first tab.
-          if (_index == 0) ...[
-            const SizedBox(height: 12),
-            CollectionCatChips(),
-            const SizedBox(height: 12),
-          ],
-          // Each sub-tab fills the remaining space.
-          Expanded(
-            child: LazyIndexedStack(
-              index: _index,
+            child: Row(
               children: [
-                CollectionTab(embedded: true),
-                _savedFilteredTab(),
-                _purchasedFilteredTab(),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Search projects...',
+                      prefixIcon: Icon(Icons.search_rounded, color: scheme.primary),
+                      suffixIcon: searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchController.clear();
+                                ref.read(searchQueryProvider.notifier).state = '';
+                              },
+                            )
+                          : null,
+                      isDense: true,
+                    ),
+                    onChanged: (value) =>
+                        ref.read(searchQueryProvider.notifier).state = value.trim(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.tune),
+                        tooltip: 'Filters',
+                        onPressed: () => _showFilterSheet(context),
+                      ),
+                      if (filterCount > 0)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            child: Text(
+                              '$filterCount',
+                              style: TextStyle(
+                                color: scheme.onPrimary,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          CollectionCatChips(),
+          const SizedBox(height: 8),
+          // N projects line + active filter chips + Clear all
+          if (filterCount > 0 || searchQuery.isNotEmpty || category != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  Text(
+                    '$projectCount projects',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () {
+                      _searchController.clear();
+                      ref.read(searchQueryProvider.notifier).state = '';
+                      ref.read(selectedCategoryProvider.notifier).state = null;
+                      ref.read(projectPriceRangeProvider.notifier).state = null;
+                      ref.read(selectedTechnologiesProvider.notifier).state = {};
+                      ref.read(onlyAvailableProvider.notifier).state = false;
+                      ref.read(projectSortOptionProvider.notifier).state = ProjectSortOption.newest;
+                    },
+                    child: const Text('Clear all'),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: CollectionTab(embedded: true),
           ),
         ],
       ),
@@ -216,58 +215,205 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   }
 }
 
-/// Minimal purchase row, reused here so the purchased tab can show results
-/// without pulling in the full profile-page UI.
-class _PurchaseRow extends StatelessWidget {
-  final dynamic item;
+class _FilterBottomSheet extends ConsumerStatefulWidget {
+  const _FilterBottomSheet();
 
-  const _PurchaseRow({required this.item});
+  @override
+  ConsumerState<_FilterBottomSheet> createState() => _FilterBottomSheetState();
+}
+
+class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
+  late ProjectSortOption _sort;
+  late RangeValues? _priceRange;
+  late Set<String> _techs;
+  late bool _onlyAvailable;
+
+  @override
+  void initState() {
+    super.initState();
+    _sort = ref.read(projectSortOptionProvider);
+    final bounds = ref.read(projectPriceBoundsProvider);
+    _priceRange = ref.read(projectPriceRangeProvider) ?? RangeValues(bounds.$1, bounds.$2);
+    _techs = Set.from(ref.read(selectedTechnologiesProvider));
+    _onlyAvailable = ref.read(onlyAvailableProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final purchase = (item as PurchasedProject).purchase;
     final scheme = Theme.of(context).colorScheme;
+    final bounds = ref.watch(projectPriceBoundsProvider);
+    final availableTechs = ref.watch(availableTechnologiesProvider);
+    final currentRange = _priceRange ?? RangeValues(bounds.$1, bounds.$2);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
+    // Compute preview count based on temporary state
+    final visibleAsync = ref.watch(visibleProjectsProvider);
+    final category = ref.watch(selectedCategoryProvider);
+    final query = ref.watch(searchQueryProvider).trim().toLowerCase();
+
+    int previewCount = visibleAsync.whenData((projects) {
+      var r = projects;
+      if (category != null) {
+        final group = categoryFilterGroups[category] ?? [category];
+        r = r.where((p) => group.contains(p.category)).toList();
+      }
+      if (query.isNotEmpty) {
+        r = r.where((p) =>
+            p.title.toLowerCase().contains(query) ||
+            p.category.toLowerCase().contains(query) ||
+            p.projectType.toLowerCase().contains(query) ||
+            p.shortDescription.toLowerCase().contains(query)).toList();
+      }
+      if (_priceRange != null) {
+        r = r.where((p) => p.price >= _priceRange!.start && p.price <= _priceRange!.end).toList();
+      }
+      if (_techs.isNotEmpty) {
+        r = r.where((p) => p.technologies.any((t) => _techs.contains(t.trim()))).toList();
+      }
+      if (_onlyAvailable) {
+        r = r.where((p) => p.available).toList();
+      }
+      return r.length;
+    }).valueOrNull ?? 0;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.folder_outlined, color: scheme.onSurfaceVariant),
+            Row(
+              children: [
+                Text(
+                  'Filter & Sort',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '₹${purchase.amountRupees} · Paid',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            const Divider(),
+            const SizedBox(height: 8),
+            // Sort by
+            Text('Sort by', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('Newest'),
+                  selected: _sort == ProjectSortOption.newest,
+                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.newest),
+                ),
+                ChoiceChip(
+                  label: const Text('Price: Low to High'),
+                  selected: _sort == ProjectSortOption.priceLowToHigh,
+                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.priceLowToHigh),
+                ),
+                ChoiceChip(
+                  label: const Text('Price: High to Low'),
+                  selected: _sort == ProjectSortOption.priceHighToLow,
+                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.priceHighToLow),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Price range
+            Text('Price Range: ₹${currentRange.start.round()} - ₹${currentRange.end.round()}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+            RangeSlider(
+              values: currentRange,
+              min: bounds.$1,
+              max: bounds.$2 > bounds.$1 ? bounds.$2 : bounds.$1 + 100,
+              divisions: 20,
+              labels: RangeLabels(
+                '₹${currentRange.start.round()}',
+                '₹${currentRange.end.round()}',
               ),
+              onChanged: (values) => setState(() => _priceRange = values),
+            ),
+            Wrap(
+              spacing: 8,
+              children: pricePresets.map((preset) {
+                return ActionChip(
+                  label: Text(preset.label),
+                  onPressed: () {
+                    setState(() {
+                      _priceRange = RangeValues(preset.min, preset.max);
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            // Technology
+            if (availableTechs.isNotEmpty) ...[
+              Text('Technologies (Match any)',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: availableTechs.map((tech) {
+                  final selected = _techs.contains(tech);
+                  return FilterChip(
+                    label: Text(tech),
+                    selected: selected,
+                    onSelected: (val) {
+                      setState(() {
+                        if (val) {
+                          _techs.add(tech);
+                        } else {
+                          _techs.remove(tech);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+            ],
+            // Availability
+            SwitchListTile(
+              title: const Text('Only available projects'),
+              value: _onlyAvailable,
+              onChanged: (val) => setState(() => _onlyAvailable = val),
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: 24),
+            // Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        _sort = ProjectSortOption.newest;
+                        _priceRange = null;
+                        _techs.clear();
+                        _onlyAvailable = false;
+                      });
+                    },
+                    child: const Text('Reset'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      ref.read(projectSortOptionProvider.notifier).state = _sort;
+                      ref.read(projectPriceRangeProvider.notifier).state = _priceRange;
+                      ref.read(selectedTechnologiesProvider.notifier).state = Set.from(_techs);
+                      ref.read(onlyAvailableProvider.notifier).state = _onlyAvailable;
+                      Navigator.of(context).pop();
+                    },
+                    child: Text('Show $previewCount projects'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

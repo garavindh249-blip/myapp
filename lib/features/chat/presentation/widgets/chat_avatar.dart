@@ -25,20 +25,25 @@ class ChatAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPhoto = photoUrl != null && photoUrl!.trim().isNotEmpty;
+    final trimmed = name.trim();
+    final showPerson = !hasPhoto && (trimmed.isEmpty || trimmed.length == 1);
+
     return CircleAvatar(
       radius: radius,
       backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
       backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
       child: hasPhoto
           ? null
-          : Text(
-              _initials,
-              style: TextStyle(
-                fontSize: radius * 0.8,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
+          : showPerson
+              ? Icon(Icons.person, size: radius * 1.1, color: Theme.of(context).colorScheme.primary)
+              : Text(
+                  _initials,
+                  style: TextStyle(
+                    fontSize: radius * 0.8,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
     );
   }
 }

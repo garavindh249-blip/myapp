@@ -58,6 +58,12 @@ const maxPreviewImages = 8;
 const maxMainFeatures = 20;
 const maxShortDescriptionChars = 160;
 
+const pricePresets = [
+  (label: 'Under ₹200', min: 0.0, max: 200.0),
+  (label: '₹200 - ₹500', min: 200.0, max: 500.0),
+  (label: 'Above ₹500', min: 500.0, max: 999999.0),
+];
+
 /// Owner (admin) emails. Used by the UI to show/hide owner-only buttons/menu.
 /// Real enforcement is the Firestore rules and the OWNER_EMAILS secret —
 /// all three places MUST list the same addresses.

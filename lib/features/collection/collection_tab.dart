@@ -46,18 +46,20 @@ class _CollectionTabState extends ConsumerState<CollectionTab> {
         ref.invalidate(ownerProjectsProvider);
         ref.invalidate(savedProjectIdsProvider);
       },
-      child: Column(
-        children: [
-          CollectionHeader(
-            searchController: _searchController,
-            embedded: widget.embedded,
-          ),
-          SizedBox(height: 12),
-          CollectionCatChips(),
-          SizedBox(height: 12),
-          Expanded(child: _body(context, projectsAsync)),
-        ],
-      ),
+      child: widget.embedded
+          ? _body(context, projectsAsync)
+          : Column(
+              children: [
+                CollectionHeader(
+                  searchController: _searchController,
+                  embedded: widget.embedded,
+                ),
+                SizedBox(height: 12),
+                CollectionCatChips(),
+                SizedBox(height: 12),
+                Expanded(child: _body(context, projectsAsync)),
+              ],
+            ),
     );
 
     if (widget.embedded) {

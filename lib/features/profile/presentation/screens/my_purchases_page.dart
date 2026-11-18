@@ -13,32 +13,39 @@ import '../../../payments/presentation/project_download_action.dart';
 import '../../../payments/providers/purchases_providers.dart';
 import '../widgets/profile_state_views.dart';
 
-/// The seller label shown on a purchase.
-///
-/// The purchase record stores only `sellerUid`, and a student cannot read
-/// another user's profile document (the `users/{uid}` rule is self-only), so a
-/// per-purchase name cannot be resolved on the client. This app has a single
-/// seller, displayed with the same label the chat uses for the app owner.
 String kPurchaseSellerLabel = 'Admin';
 
-/// Every project the signed-in student has successfully purchased, newest
-/// first.
-///
-/// SCOPE IS THE AUTHENTICATED STUDENT. The list comes from
-/// [myPurchasesProvider], which queries `purchases` filtered to the signed-in
-/// uid, and every row is a purchase the backend already marked `verified`.
-/// Nothing here can confirm a payment on its own, and nothing here can reach
-/// another student's records.
-class MyPurchasesPage extends ConsumerWidget {
-  /// When true the page is embedded in a hub, so its own app bar is hidden and
-  /// the hub supplies the title and top safe area.
+class MyPurchasesPage extends ConsumerStatefulWidget {
   final bool embedded;
 
   const MyPurchasesPage({super.key, this.embedded = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyPurchasesPage> createState() => _MyPurchasesPageState();
+}
+
+class _MyPurchasesPageState extends ConsumerState<MyPurchasesPage> {
+  final _searchController = TextEditingController();
+  String _localQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      setState(() => _localQuery = _searchController.text.trim().toLowerCase());
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final purchasesAsync = ref.watch(myPurchasesProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     final content = RefreshIndicator(
       onRefresh: () async => ref.invalidate(myPurchasesProvider),
@@ -50,25 +57,59 @@ class MyPurchasesPage extends ConsumerWidget {
         ),
         data: (items) {
           if (items.isEmpty) return const _EmptyState();
-          return ListView.separated(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
-            physics: AlwaysScrollableScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => SizedBox(height: 12),
-            itemBuilder: (context, index) => _PurchaseCard(item: items[index]),
+
+          final filtered = _localQuery.isEmpty
+              ? items
+              : items.where((item) => item.title.toLowerCase().contains(_localQuery)).toList();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search purchases...',
+                    prefixIcon: Icon(Icons.search_rounded, color: scheme.primary),
+                    suffixIcon: _localQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: filtered.isEmpty && _localQuery.isNotEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text('No purchases match "$_localQuery"'),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+                        physics: AlwaysScrollableScrollPhysics(),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => SizedBox(height: 12),
+                        itemBuilder: (context, index) => _PurchaseCard(item: filtered[index]),
+                      ),
+              ),
+            ],
           );
         },
       ),
     );
 
     return Scaffold(
-      appBar: embedded ? null : ProfileAppBar(title: 'My Purchases'),
-      body: embedded ? SafeArea(child: content) : content,
+      appBar: widget.embedded ? null : ProfileAppBar(title: 'My Purchases'),
+      body: widget.embedded ? SafeArea(child: content) : content,
     );
   }
 }
 
-/// Nothing bought yet. The wording is fixed by the brief.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -94,7 +135,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// One purchased project.
 class _PurchaseCard extends StatelessWidget {
   final PurchasedProject item;
 
@@ -185,10 +225,6 @@ class _PurchaseCard extends StatelessWidget {
   }
 }
 
-/// "Paid  •  ₹499  •  12 May 2026".
-///
-/// A [Wrap] so a long amount plus a long date wraps instead of overflowing on a
-/// narrow screen.
 class _MetaLine extends StatelessWidget {
   final Purchase purchase;
 
@@ -222,11 +258,6 @@ class _MetaLine extends StatelessWidget {
   }
 }
 
-/// A compact, colour-coded status pill.
-///
-/// Only `verified` purchases ever reach a row, so this always reads "Paid"
-/// today; it is a widget rather than inline text so the status the backend
-/// reported stays a first-class part of the row.
 class _StatusChip extends StatelessWidget {
   final String label;
 
@@ -260,7 +291,6 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-/// The project document is gone or hidden, but the purchase is still real.
 class _UnavailableNote extends StatelessWidget {
   const _UnavailableNote();
 
@@ -287,9 +317,6 @@ class _UnavailableNote extends StatelessWidget {
   }
 }
 
-/// The purchase is verified but the backend has no archive for it, so there is
-/// nothing to download. Explains the absence instead of offering a button that
-/// would fail.
 class _NoArchiveNote extends StatelessWidget {
   const _NoArchiveNote();
 
@@ -316,7 +343,6 @@ class _NoArchiveNote extends StatelessWidget {
   }
 }
 
-/// The project's cover thumbnail, or its category gradient when there is none.
 class _Thumbnail extends StatelessWidget {
   final ProjectImage? cover;
   final String category;
@@ -361,7 +387,6 @@ class _Thumbnail extends StatelessWidget {
   }
 }
 
-/// Card-shaped placeholders while the query is in flight.
 class _PurchasesSkeleton extends StatelessWidget {
   const _PurchasesSkeleton();
 

@@ -8,22 +8,38 @@ import '../../../collection/providers/collection_providers.dart';
 import '../../data/profile_providers.dart';
 import '../widgets/profile_state_views.dart';
 
-/// Every project the signed-in user has hearted, as the same cards the
-/// Collection grid uses.
-///
-/// Unsave is instant: tapping the heart deletes `users/{uid}/saved/{id}`, the
-/// watched id set changes, and this page re-renders without a manual refresh.
-class SavedProjectsPage extends ConsumerWidget {
-  /// When true the page is embedded in a hub, so its own app bar is hidden and
-  /// the hub supplies the title and top safe area.
+class SavedProjectsPage extends ConsumerStatefulWidget {
   final bool embedded;
 
   SavedProjectsPage({super.key, this.embedded = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SavedProjectsPage> createState() => _SavedProjectsPageState();
+}
+
+class _SavedProjectsPageState extends ConsumerState<SavedProjectsPage> {
+  final _searchController = TextEditingController();
+  String _localQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      setState(() => _localQuery = _searchController.text.trim().toLowerCase());
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final savedAsync = ref.watch(savedProjectsProvider);
     final savedCount = ref.watch(savedProjectIdsProvider).valueOrNull?.length;
+    final scheme = Theme.of(context).colorScheme;
 
     final content = RefreshIndicator(
       onRefresh: () async {
@@ -32,23 +48,20 @@ class SavedProjectsPage extends ConsumerWidget {
       },
       child: savedAsync.when(
         loading: () => SkeletonCollectionGrid(),
-
         error: (error, _) => ProfileErrorView(
           message: 'Could not load your saved projects',
           onRetry: () => ref.invalidate(savedProjectsProvider),
         ),
-
         data: (projects) {
+          final filtered = _localQuery.isEmpty
+              ? projects
+              : projects.where((p) => p.title.toLowerCase().contains(_localQuery)).toList();
+
           if (projects.isEmpty) {
-            // "Nothing saved" and "everything you saved is gone" are the
-            // same screen here, but the wording adapts to a non-zero count
-            // so a deleted project is not silently confusing.
             final hadSaved = (savedCount ?? 0) > 0;
             return ProfileEmptyView(
               icon: Icons.bookmark_border,
-              title: hadSaved
-                  ? 'No saved projects to show'
-                  : 'No saved projects yet',
+              title: hadSaved ? 'No saved projects to show' : 'No saved projects yet',
               subtitle: hadSaved
                   ? 'Some saved projects are no longer available. Save projects again from Collection to tidy up.'
                   : 'Save projects from Collection to find them here.',
@@ -57,8 +70,8 @@ class SavedProjectsPage extends ConsumerWidget {
                 icon: Icon(Icons.collections_bookmark_outlined),
                 label: Text('Browse projects'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  foregroundColor: scheme.primary,
+                  side: BorderSide(color: scheme.primary),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -67,14 +80,49 @@ class SavedProjectsPage extends ConsumerWidget {
             );
           }
 
-          return CollectionGrid(projects: projects);
+          if (filtered.isEmpty && _localQuery.isNotEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('No saved projects match "$_localQuery"'),
+              ),
+            );
+          }
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search saved...',
+                    prefixIcon: Icon(Icons.search_rounded, color: scheme.primary),
+                    suffixIcon: _localQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: CollectionGrid(
+                  projects: filtered,
+                  noResults: _localQuery.isNotEmpty && filtered.isEmpty,
+                ),
+              ),
+            ],
+          );
         },
       ),
     );
 
     return Scaffold(
-      appBar: embedded ? null : ProfileAppBar(title: 'Saved Projects'),
-      body: embedded ? SafeArea(child: content) : content,
+      appBar: widget.embedded ? null : ProfileAppBar(title: 'Saved Projects'),
+      body: widget.embedded ? SafeArea(child: content) : content,
     );
   }
 }

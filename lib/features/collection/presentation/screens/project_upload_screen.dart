@@ -66,8 +66,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
   final _priceController = TextEditingController();
   final _technologiesController = TextEditingController();
   final _demoVideoUrlController = TextEditingController();
-  final _featuresControllers = <TextEditingController>[];
-  final _featuresList = <String>[];
+  final _featuresController = TextEditingController();
 
   String? _category;
   String? _type;
@@ -125,10 +124,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       if (cover != null) _homeEntry = _ImageEntry.uploaded(cover);
       _previewEntries.addAll(editing.galleryImages.map(_ImageEntry.uploaded));
 
-      for (final feature in editing.features) {
-        _featuresControllers.add(TextEditingController(text: feature));
-        _featuresList.add(feature);
-      }
+      _featuresController.text = editing.features.join(', ');
     } else {
       _category = defaultProjectCategory;
     }
@@ -143,9 +139,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
     _priceController.dispose();
     _technologiesController.dispose();
     _demoVideoUrlController.dispose();
-    for (final c in _featuresControllers) {
-      c.dispose();
-    }
+    _featuresController.dispose();
     super.dispose();
   }
 
@@ -158,9 +152,6 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
   String? _validateShortDescription(String? v) {
     if (v == null || v.trim().isEmpty) {
       return 'Please enter a short description';
-    }
-    if (v.trim().length > maxShortDescriptionChars) {
-      return 'Short description must be 160 characters or less';
     }
     return null;
   }
@@ -193,21 +184,16 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
     return null;
   }
 
-  void _addFeature() {
-    if (_featuresControllers.length < maxMainFeatures) {
-      setState(() {
-        _featuresControllers.add(TextEditingController());
-        _featuresList.add('');
-      });
+  String? _validateFeatures(String? v) {
+    final items = (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (items.length > maxMainFeatures) {
+      return 'Too many main features (max $maxMainFeatures)';
     }
-  }
-
-  void _removeFeature(int index) {
-    setState(() {
-      _featuresControllers[index].dispose();
-      _featuresControllers.removeAt(index);
-      _featuresList.removeAt(index);
-    });
+    return null;
   }
 
   /// Picks ONE image for the cover, replacing any previous selection.
@@ -760,7 +746,16 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         projectType: _type!,
         price: int.parse(_priceController.text.trim()),
         websiteUrl: _websiteController.text.trim(),
-        features: _featuresList.where((f) => f.trim().isNotEmpty).toList(),
+        features: _featuresController.text
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .fold(<String>[], (list, item) {
+              if (!list.any((e) => e.toLowerCase() == item.toLowerCase())) {
+                list.add(item);
+              }
+              return list;
+            }),
         technologies: _technologiesController.text
             .split(',')
             .map((e) => e.trim())
@@ -844,10 +839,11 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                 ),
                 SizedBox(height: 16),
                 _TextFieldRow(
-                  label: 'Short Description (1-2 lines, max 160 chars) *',
+                  label: 'Short Description *',
                   controller: _shortDescriptionController,
                   validator: _validateShortDescription,
-                  maxLines: 3,
+                  minLines: 2,
+                  maxLines: null,
                 ),
                 SizedBox(height: 16),
                 _TextFieldRow(
@@ -1042,11 +1038,10 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                 SizedBox(height: 16),
                 _SectionTitle(title: 'Main Features'),
                 SizedBox(height: 8),
-                _FeatureList(
-                  controllers: _featuresControllers,
-                  onAdd: _addFeature,
-                  onRemove: _removeFeature,
-                  onChanged: (index, value) => _featuresList[index] = value,
+                _CommaFeaturesField(
+                  controller: _featuresController,
+                  validator: _validateFeatures,
+                  commaFeaturesCount: widget.editingProject?.features.where((f) => f.contains(',')).length ?? 0,
                 ),
                 SizedBox(height: 16),
                 _SectionTitle(
@@ -1213,13 +1208,15 @@ class _TextFieldRow extends StatelessWidget {
   final String? hint;
   final TextEditingController? controller;
   final String? Function(String?)? validator;
-  final int maxLines;
+  final int? minLines;
+  final int? maxLines;
 
   const _TextFieldRow({
     required this.label,
     this.hint,
     this.controller,
     this.validator,
+    this.minLines,
     this.maxLines = 1,
   });
 
@@ -1241,6 +1238,7 @@ class _TextFieldRow extends StatelessWidget {
         TextFormField(
           controller: controller,
           validator: validator,
+          minLines: minLines,
           maxLines: maxLines,
           decoration: InputDecoration(hintText: hint ?? 'e.g. ...'),
         ),
@@ -1265,55 +1263,96 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _FeatureList extends StatelessWidget {
-  final List<TextEditingController> controllers;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
-  final void Function(int index, String value) onChanged;
+class _CommaFeaturesField extends StatefulWidget {
+  final TextEditingController controller;
+  final FormFieldValidator<String>? validator;
+  final int commaFeaturesCount;
 
-  const _FeatureList({
-    required this.controllers,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onChanged,
+  const _CommaFeaturesField({
+    required this.controller,
+    this.validator,
+    required this.commaFeaturesCount,
   });
 
   @override
+  State<_CommaFeaturesField> createState() => _CommaFeaturesFieldState();
+}
+
+class _CommaFeaturesFieldState extends State<_CommaFeaturesField> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    setState(() {});
+  }
+
+  List<String> get _parsed {
+    return widget.controller.text
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .fold(<String>[], (list, item) {
+          if (!list.any((e) => e.toLowerCase() == item.toLowerCase())) {
+            list.add(item);
+          }
+          return list;
+        });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final parsed = _parsed;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < controllers.length; i++)
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: controllers[i],
-                  decoration: InputDecoration(
-                    hintText: 'Add a feature',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => onChanged(i, v),
-                ),
-              ),
-              SizedBox(width: 8),
-              IconButton(
-                icon: Icon(
-                  Icons.remove_circle_outline,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                onPressed: () => onRemove(i),
-              ),
-            ],
+        TextFormField(
+          controller: widget.controller,
+          decoration: InputDecoration(
+            labelText: 'Main Features (separate with commas) *',
+            hintText: 'e.g. Login, Payments, Admin panel',
+            border: OutlineInputBorder(),
           ),
-        SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: onAdd,
-            icon: Icon(Icons.add),
-            label: Text('Add feature'),
-          ),
+          maxLines: 3,
+          validator: widget.validator,
         ),
+        if (widget.commaFeaturesCount > 0) ...[
+          SizedBox(height: 4),
+          Text(
+            '${widget.commaFeaturesCount} feature(s) contain commas and will become separate boxes',
+            style: TextStyle(fontSize: 12, color: scheme.primary, fontStyle: FontStyle.italic),
+          ),
+        ],
+        if (parsed.isNotEmpty) ...[
+          SizedBox(height: 8),
+          Text(
+            'Preview (${parsed.length}):',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: scheme.onSurfaceVariant),
+          ),
+          SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: parsed.map((item) {
+              return Chip(
+                label: Text(item),
+                backgroundColor: scheme.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              );
+            }).toList(),
+          ),
+        ],
       ],
     );
   }

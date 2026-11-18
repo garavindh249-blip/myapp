@@ -114,7 +114,9 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
   }
 
   String? _validateName(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Please enter your name';
+    if (value == null || value.trim().length < 2) {
+      return 'Name must be at least 2 characters';
+    }
     return null;
   }
 
@@ -126,18 +128,15 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
   }
 
   String? _validateTitle(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Please enter a project title';
+    if (value == null || value.trim().length < 4) {
+      return 'Title must be at least 4 characters';
     }
     return null;
   }
 
   String? _validateDescription(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Please describe your project';
-    }
-    if (value.trim().length < 10) {
-      return 'Description must be at least 10 characters';
+    if (value == null || value.trim().length < 20) {
+      return 'Description must be at least 20 characters';
     }
     if (value.trim().length > 500) {
       return 'Description cannot exceed 500 characters';

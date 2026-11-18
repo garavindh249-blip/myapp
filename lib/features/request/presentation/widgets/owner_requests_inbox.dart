@@ -8,8 +8,6 @@ import '../../providers/request_providers.dart';
 import '../widgets/owner_request_detail_page.dart';
 import '../widgets/request_filter_chips.dart';
 import '../widgets/request_row_card.dart';
-import '../widgets/request_search_field.dart';
-import '../widgets/request_sort_toggle.dart';
 
 /// The owner's Requests inbox.
 ///
@@ -38,7 +36,6 @@ class OwnerRequestsInbox extends ConsumerWidget {
     final counts = ref.watch(requestStatusCountsProvider);
     final filter = ref.watch(requestFilterProvider);
     final search = ref.watch(requestSearchProvider);
-    final byDeadline = ref.watch(requestSortByDeadlineProvider);
 
     final total = counts.values.fold<int>(0, (sum, n) => sum + n);
     final isFiltered = filter != null || search.trim().isNotEmpty;
@@ -114,10 +111,41 @@ class OwnerRequestsInbox extends ConsumerWidget {
 
           return Column(
             children: [
-              RequestSearchField(
-                initialValue: search,
-                onChanged: (value) =>
-                    ref.read(requestSearchProvider.notifier).state = value,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: TextEditingController(text: search)
+                          ..selection = TextSelection.fromPosition(TextPosition(offset: search.length)),
+                        onChanged: (value) =>
+                            ref.read(requestSearchProvider.notifier).state = value,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Search by name, college or title',
+                          prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: IconButton(
+                        icon: const Icon(Icons.tune),
+                        tooltip: 'Filters',
+                        onPressed: () => showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          builder: (sheetContext) => const _RequestFilterBottomSheet(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               RequestFilterChips(
                 selected: filter,
@@ -125,12 +153,7 @@ class OwnerRequestsInbox extends ConsumerWidget {
                 onChanged: (value) =>
                     ref.read(requestFilterProvider.notifier).state = value,
               ),
-              RequestSortToggle(
-                byDeadline: byDeadline,
-                onChanged: (value) =>
-                    ref.read(requestSortByDeadlineProvider.notifier).state =
-                        value,
-              ),
+              const SizedBox(height: 8),
               Expanded(
                 child: ListView.builder(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -351,6 +374,81 @@ class InboxErrorView extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RequestFilterBottomSheet extends ConsumerWidget {
+  const _RequestFilterBottomSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final byDeadline = ref.watch(requestSortByDeadlineProvider);
+    final hideJunk = ref.watch(hideJunkProvider);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Sort & Filter',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const Divider(),
+          const SizedBox(height: 8),
+          Text('Sort by', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Newest'),
+                selected: !byDeadline,
+                onSelected: (val) {
+                  ref.read(requestSortByDeadlineProvider.notifier).state = false;
+                },
+              ),
+              ChoiceChip(
+                label: const Text('Deadline'),
+                selected: byDeadline,
+                onSelected: (val) {
+                  ref.read(requestSortByDeadlineProvider.notifier).state = true;
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SwitchListTile(
+            title: const Text('Hide junk requests'),
+            subtitle: const Text('Hide requests that need review'),
+            value: hideJunk,
+            onChanged: (val) {
+              ref.read(hideJunkProvider.notifier).state = val;
+            },
+            contentPadding: EdgeInsets.zero,
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Apply'),
+            ),
+          ),
+        ],
       ),
     );
   }

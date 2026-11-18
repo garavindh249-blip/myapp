@@ -2,9 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // The single owner of this app, defined ONCE.
+    // The owner (admin) accounts of this app, defined ONCE.
     // The UI only shows/hides buttons; real enforcement is here and in the
     // OWNER_EMAILS secret used by the telegram-upload Edge Function.
+    //
+    // All three lists must contain the same addresses:
+    //   - this function (Firestore rules)
+    //   - `ownerEmails` in lib/constants/project_constants.dart (UI)
+    //   - the OWNER_EMAILS Supabase secret (Edge Functions)
     //
     // `.get(...)` is REQUIRED, not stylistic: an anonymous ("Skip login")
     // account has NO `email` / `email_verified` claim, and reading a missing
@@ -12,7 +17,10 @@ service cloud.firestore {
     // and silently denies every request from a student.
     function isOwner() {
       return request.auth != null
-        && request.auth.token.get('email', '') == 'garavindh249@gmail.com'
+        && request.auth.token.get('email', '') in [
+          'garavindh249@gmail.com',
+          'testing1213@gmail.com'
+        ]
         && request.auth.token.get('email_verified', false) == true;
     }
 

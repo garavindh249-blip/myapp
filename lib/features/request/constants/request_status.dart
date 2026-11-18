@@ -1,4 +1,13 @@
 import 'package:flutter/material.dart';
+import '../models/project_request.dart';
+
+class RequestQuality {
+  static bool isNeedsReview(ProjectRequest r) {
+    return r.title.trim().length < 4 ||
+        r.description.trim().length < 15 ||
+        r.studentName.trim().length < 2;
+  }
+}
 
 /// The six statuses a project request can hold.
 ///

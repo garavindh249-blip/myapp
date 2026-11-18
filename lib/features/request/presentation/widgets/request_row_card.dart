@@ -87,6 +87,25 @@ class RequestRowCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       RequestStatusChip(status: request.status, compact: true),
+                      if (RequestQuality.isNeedsReview(request)) ...[
+                        SizedBox(height: 4),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.amber.shade700),
+                          ),
+                          child: Text(
+                            'Needs review',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber.shade800,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (request.isUnseen) ...[
                         SizedBox(height: 4),
                         Container(
