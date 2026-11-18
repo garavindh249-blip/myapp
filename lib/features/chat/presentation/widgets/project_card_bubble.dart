@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../features/collection/models/project_image.dart';
-import '../../../../features/collection/presentation/widgets/price_text.dart';
 import '../../../../features/collection/presentation/widgets/project_image_widget.dart';
 import '../../models/chat_summary.dart';
 
@@ -73,12 +72,14 @@ class ProjectCardBubble extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 4),
-                    RupeePriceText(
-                      price: project.price,
+                    Text(
+                      'Price when asked: ₹${project.price}',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: onLightBackground
+                            ? Theme.of(context).colorScheme.primary
+                            : const Color(0xFF312E81),
                       ),
                     ),
                     SizedBox(height: 4),

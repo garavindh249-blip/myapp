@@ -133,7 +133,7 @@ class FileMessageBubble extends StatelessWidget {
                     if (media != null) formatBytes(media.size),
                     if (pending) 'Uploading…',
                   ].join(media != null && pending ? ' · ' : ''),
-                  style: TextStyle(fontSize: 11, color: palette.muted),
+                  style: TextStyle(fontSize: 12, color: palette.muted),
                 ),
               ],
             ),

@@ -14,6 +14,29 @@ class AppTheme {
   static const Color primary = Color(0xFF4F46E5);
   static const Color primaryDark = Color(0xFF818CF8);
 
+  // Money action accent - used on purchase/buy CTA buttons.
+  // Light: 0xFFF59E0B (Amber 500) with 0xFF1F2937 text -> ~6.0:1 contrast.
+  // Dark:  0xFFFBBF24 (Amber 400 / brandGold) with 0xFF111827 text -> ~7.87:1 contrast.
+  static const Color moneyAction = Color(0xFFF59E0B);
+  static const Color moneyActionOn = Color(0xFF1F2937);
+  static const Color moneyActionDark = Color(0xFFFBBF24);
+  static const Color moneyActionOnDark = Color(0xFF111827);
+
+  // Brand gold accent (used on login emblem and test buttons).
+  static const Color brandGold = Color(0xFFFBBF24);
+
+  static Color moneyActionOf(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? moneyActionDark
+        : moneyAction;
+  }
+
+  static Color moneyActionOnOf(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? moneyActionOnDark
+        : moneyActionOn;
+  }
+
   // Success tokens.
   static const Color successLight = Color(0xFF15803D); // ~5.0:1 on white
   static const Color successDark = Color(0xFF4ADE80);  // ~10.0:1 on dark surface

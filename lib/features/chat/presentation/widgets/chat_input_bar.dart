@@ -221,6 +221,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
   /// Send button while there is text, microphone button while there is none.
   Widget _buildAction(bool enabled) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final buttonColor = isDark ? const Color(0xFF4338CA) : Theme.of(context).colorScheme.primary;
+
     if (widget.isRecording) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -235,7 +238,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
           _CircleButton(
             icon: Icons.mic,
             tooltip: 'Send voice message',
-            color: Theme.of(context).colorScheme.primary,
+            color: buttonColor,
             onPressed: widget.onRecordingSend,
           ),
         ],
@@ -246,7 +249,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
       return _CircleButton(
         icon: Icons.arrow_upward,
         tooltip: 'Send',
-        color: Theme.of(context).colorScheme.primary,
+        color: buttonColor,
         onPressed: enabled ? _send : null,
       );
     }
@@ -254,7 +257,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     return _CircleButton(
       icon: Icons.mic,
       tooltip: 'Record a voice message',
-      color: Theme.of(context).colorScheme.primary,
+      color: buttonColor,
       onPressed: enabled ? widget.onRecordStart : null,
     );
   }

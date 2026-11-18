@@ -63,16 +63,20 @@ List<Override> _messagesHubOwnerOverrides() {
     userStatusProvider.overrideWithValue(true),
     currentUidProvider.overrideWithValue('owner-uid'),
     authStateProvider.overrideWith(
-        (ref) => Stream.value(AppUser(uid: 'owner-uid', email: 'o@example.com'))),
+      (ref) => Stream.value(AppUser(uid: 'owner-uid', email: 'o@example.com')),
+    ),
     unreadTotalProvider.overrideWithValue(0),
     unreadNotificationCountProvider.overrideWithValue(0),
     myChatProvider.overrideWith((ref) => Stream.value(null)),
     ownerInboxProvider.overrideWith(
-        (ref) => Stream.value(const <ChatSummary>[])),
+      (ref) => Stream.value(const <ChatSummary>[]),
+    ),
     notificationsProvider.overrideWith(
-        (ref) => Stream.value(const <AppNotification>[])),
+      (ref) => Stream.value(const <AppNotification>[]),
+    ),
     pushRegistrationServiceProvider.overrideWithValue(
-        _NoopPushRegistrationService()),
+      _NoopPushRegistrationService(),
+    ),
   ];
 }
 
@@ -83,10 +87,12 @@ Project _mockProject({
 }) {
   return Project(
     id: 'proj-1',
-    title: titleOverride ??
+    title:
+        titleOverride ??
         'Enterprise Decentralized Blockchain Supply Chain Tracking Platform',
     shortDescription: 'Scalable supply chain tracing.',
-    description: 'Detailed description of the enterprise supply chain tracking project.',
+    description:
+        'Detailed description of the enterprise supply chain tracking project.',
     category: 'Web',
     projectType: 'Full-stack',
     price: 999,
@@ -118,8 +124,13 @@ List<Override> _detailOverrides({
     ownerStatusProvider.overrideWithValue(isOwner),
     userStatusProvider.overrideWithValue(true),
     currentUidProvider.overrideWithValue('user-uid'),
-    authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'user-uid', email: 'test@example.com'))),
-    projectDetailProvider('proj-1').overrideWith((ref) => Stream.value(project)),
+    authStateProvider.overrideWith(
+      (ref) =>
+          Stream.value(AppUser(uid: 'user-uid', email: 'test@example.com')),
+    ),
+    projectDetailProvider(
+      'proj-1',
+    ).overrideWith((ref) => Stream.value(project)),
     purchaseStatusProvider('proj-1').overrideWith(
       (ref) => PurchaseStatus(
         status: purchased ? 'verified' : 'unpurchased',
@@ -141,62 +152,131 @@ void main() {
   });
 
   group('Phase 6b responsive', () {
-    testWidgets('ProjectDetailScreen - Purchased state (320 & 393, scale 2.0)',
-        (tester) async {
+    testWidgets('ProjectDetailScreen - full-width buy bar at 320 and 393', (
+      tester,
+    ) async {
+      // The Phase 1 buy-bar redesign replaced the 2:3 price/action split with
+      // a single full-width CTA that carries the price inside its label, so
+      // the old stickyBarRow/stickyBarColumn hooks no longer exist. This test
+      // now pins the replacement behaviour at the two widths that used to
+      // choose between Row and Column.
       for (final width in [320.0, 393.0]) {
-        await pumpResponsive(
-          tester,
-          child: ProjectDetailScreen(
-              projectId: 'proj-1',
-              initialProject: _mockProject(available: true, isOwner: false)),
-          logicalSize: Size(width, 568),
-          textScale: 2.0,
-          brightness: Brightness.light,
-          overrides:
-              _detailOverrides(available: true, isOwner: false, purchased: true),
-        );
-        expectNoOverflow(tester);
+        for (final scale in [1.0, 2.0]) {
+          for (final brightness in [Brightness.light, Brightness.dark]) {
+            await pumpResponsive(
+              tester,
+              child: ProjectDetailScreen(
+                projectId: 'proj-1',
+                initialProject: _mockProject(available: true, isOwner: false),
+              ),
+              logicalSize: Size(width, 852),
+              textScale: scale,
+              brightness: brightness,
+              overrides: _detailOverrides(
+                available: true,
+                isOwner: false,
+                purchased: false,
+              ),
+            );
+            expectNoOverflow(tester);
+
+            final cta = find.byType(FilledButton);
+            expect(
+              cta,
+              findsOneWidget,
+              reason: 'width=$width scale=$scale should show one buy CTA',
+            );
+            expect(
+              find.textContaining('Buy now'),
+              findsOneWidget,
+              reason: 'width=$width scale=$scale label',
+            );
+            expect(find.textContaining('₹999'), findsWidgets);
+            final size = tester.getSize(cta);
+            expect(size.height, 56);
+            expect(
+              size.width,
+              greaterThan(width - 40),
+              reason: 'width=$width scale=$scale CTA should be full width',
+            );
+          }
+        }
       }
     });
+
+    testWidgets(
+      'ProjectDetailScreen - Purchased state (320 & 393, scale 2.0)',
+      (tester) async {
+        for (final width in [320.0, 393.0]) {
+          await pumpResponsive(
+            tester,
+            child: ProjectDetailScreen(
+              projectId: 'proj-1',
+              initialProject: _mockProject(available: true, isOwner: false),
+            ),
+            logicalSize: Size(width, 568),
+            textScale: 2.0,
+            brightness: Brightness.light,
+            overrides: _detailOverrides(
+              available: true,
+              isOwner: false,
+              purchased: true,
+            ),
+          );
+          expectNoOverflow(tester);
+        }
+      },
+    );
 
     testWidgets('ProjectDetailScreen - Unavailable state', (tester) async {
       await pumpResponsive(
         tester,
         child: ProjectDetailScreen(
-            projectId: 'proj-1',
-            initialProject: _mockProject(available: false, isOwner: false)),
+          projectId: 'proj-1',
+          initialProject: _mockProject(available: false, isOwner: false),
+        ),
         logicalSize: const Size(393, 852),
         textScale: 1.0,
         brightness: Brightness.dark,
-        overrides:
-            _detailOverrides(available: false, isOwner: false, purchased: false),
+        overrides: _detailOverrides(
+          available: false,
+          isOwner: false,
+          purchased: false,
+        ),
       );
       expectNoOverflow(tester);
     });
 
-    testWidgets(
-        'ProjectDetailScreen - Owner state in landscape 800x360', (tester) async {
+    testWidgets('ProjectDetailScreen - Owner state in landscape 800x360', (
+      tester,
+    ) async {
       await pumpResponsive(
         tester,
         child: ProjectDetailScreen(
-            projectId: 'proj-1',
-            initialProject: _mockProject(available: true, isOwner: true)),
+          projectId: 'proj-1',
+          initialProject: _mockProject(available: true, isOwner: true),
+        ),
         logicalSize: const Size(800, 360),
         orientation: Orientation.landscape,
         textScale: 1.3,
         brightness: Brightness.light,
-        overrides:
-            _detailOverrides(available: true, isOwner: true, purchased: false),
+        overrides: _detailOverrides(
+          available: true,
+          isOwner: true,
+          purchased: false,
+        ),
       );
       // In 800x360 landscape: screen height = 360dp; hero = clamp(360*0.40, 160, 260)
       // = 160dp; sticky bar ≈ 72dp → remaining body = 360 − 160 − 72 ≈ 128dp.
       debugPrint(
-          'Detail landscape 800x360: hero=${(360 * 0.40).clamp(160.0, 260.0).toStringAsFixed(0)}dp remaining≈${360 - 160 - 72}dp');
+        'Detail landscape 800x360: hero=${(360 * 0.40).clamp(160.0, 260.0).toStringAsFixed(0)}dp remaining≈${360 - 160 - 72}dp',
+      );
       expectNoOverflow(tester);
     });
 
-    testWidgets(
-        'ProjectRequestForm - Phone vs 600+ tablet, keyboard open', (tester) async {
+    testWidgets('ProjectRequestForm - Phone vs 600+ tablet, keyboard open', (
+      tester,
+    ) async {
       // Phone size with keyboard open
       await pumpResponsive(
         tester,
@@ -227,7 +307,12 @@ void main() {
         _mockProject(available: true, isOwner: false),
       ];
 
-      for (final width in [360.0, 760.0, 1150.0]) {
+      // 360 -> 2, 760 -> 3, 1150 -> 4 (thresholds live in CollectionGrid).
+      for (final (width, expectedColumns) in [
+        (360.0, 2),
+        (760.0, 3),
+        (1150.0, 4),
+      ]) {
         await pumpResponsive(
           tester,
           child: Scaffold(body: CollectionGrid(projects: projects)),
@@ -236,21 +321,31 @@ void main() {
           brightness: Brightness.light,
           overrides: [
             ownerStatusProvider.overrideWithValue(false),
-            savedProjectProvider('proj-1').overrideWith(
-                (ref) => Stream.value(false)),
+            savedProjectProvider(
+              'proj-1',
+            ).overrideWith((ref) => Stream.value(false)),
           ],
         );
         expectNoOverflow(tester);
+
+        final grid = tester.widget<GridView>(find.byType(GridView));
+        final delegate =
+            grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+        expect(
+          delegate.crossAxisCount,
+          expectedColumns,
+          reason: 'width=$width should render $expectedColumns columns',
+        );
       }
     });
 
-    testWidgets(
-        'CollectionGrid - textScale 2.0 with long 2-line project title', (tester) async {
+    testWidgets('CollectionGrid - textScale 2.0 with long 2-line project title', (
+      tester,
+    ) async {
       final longTitle =
           'Very Long Project Title That Spans Two Lines On Narrow Screens Because It Is Extremely Descriptive';
       final projects = <Project>[
-        _mockProject(
-            available: true, isOwner: false, titleOverride: longTitle),
+        _mockProject(available: true, isOwner: false, titleOverride: longTitle),
       ];
 
       for (final width in [320.0, 360.0, 393.0]) {
@@ -262,8 +357,9 @@ void main() {
           brightness: Brightness.light,
           overrides: [
             ownerStatusProvider.overrideWithValue(false),
-            savedProjectProvider('proj-1').overrideWith(
-                (ref) => Stream.value(false)),
+            savedProjectProvider(
+              'proj-1',
+            ).overrideWith((ref) => Stream.value(false)),
           ],
         );
         expectNoOverflow(tester);
@@ -271,102 +367,109 @@ void main() {
     });
 
     testWidgets(
-        'DPR test - ProjectImageWidget across standard DPRs', (tester) async {
-      // Use empty file ids so the widget renders _ImageFallback immediately
-      // without calling FirebaseAuth (which would throw in tests with no app).
-      final image = ProjectImage(
-          fileId: '', thumbFileId: '', fileName: 'test.png', size: 0);
-      const logicalW = 200.0;
-      const logicalH = 150.0;
+      'DPR test - image widgets keep logical layout stable across DPRs',
+      (tester) async {
+        // Image boxes are sized in logical pixels, so a DPR change must not move
+        // or resize them. Both image widgets are exercised through the gradient
+        // fallback (empty file ids) because the network path needs a Firebase
+        // Auth token.
+        //
+        // Known gap (reported, not fixed here): neither ProjectImageWidget nor
+        // ProjectProgressiveImage passes cacheWidth/cacheHeight, so a real decode
+        // happens at the source resolution instead of logicalSize * DPR. Adding
+        // that is a runtime change, not a test change.
+        final image = ProjectImage(
+          fileId: '',
+          thumbFileId: '',
+          fileName: 'test.png',
+          size: 0,
+        );
+        const logicalW = 200.0;
+        const logicalH = 150.0;
 
-      for (final dpr in [1.0, 1.5, 2.0, 2.625, 3.0, 3.5]) {
-        tester.view.devicePixelRatio = dpr;
-        tester.view.physicalSize = Size(logicalW * dpr, logicalH * dpr);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
+        for (final dpr in [1.0, 1.5, 2.0, 2.625, 3.0, 3.5]) {
+          tester.view.devicePixelRatio = dpr;
+          tester.view.physicalSize = Size(logicalW * dpr, logicalH * dpr);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  key: ValueKey('dpr-$dpr'),
-                  width: logicalW,
-                  height: logicalH,
-                  child: ProjectImageWidget(
-                      image: image, isThumbnail: true, category: 'Web'),
+          for (final isThumbnail in [true, false]) {
+            final key = ValueKey('dpr-$dpr-$isThumbnail');
+            await tester.pumpWidget(
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      key: key,
+                      width: logicalW,
+                      height: logicalH,
+                      child: ProjectImageWidget(
+                        image: image,
+                        isThumbnail: isThumbnail,
+                        category: 'Web',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+
+            expect(
+              tester.getSize(find.byKey(key)),
+              const Size(logicalW, logicalH),
+              reason: 'dpr=$dpr thumbnail=$isThumbnail',
+            );
+          }
+
+          final progKey = ValueKey('prog-dpr-$dpr');
+          await tester.pumpWidget(
+            MaterialApp(
+              debugShowCheckedModeBanner: false,
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    key: progKey,
+                    width: logicalW,
+                    height: logicalH,
+                    child: ProjectProgressiveImage(
+                      image: image,
+                      category: 'Web',
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
+          );
+          await tester.pump();
 
-        // Only assert the widget renders — there is no cacheWidth/cacheHeight or
-        // ResizeImage in ProjectImageWidget, so the DPR has no effect on decode
-        // size. A real decode-size assertion would require wiring ResizeImage
-        // through the Image.network call. See proposal below.
-        expect(
-          find.byKey(ValueKey('dpr-$dpr')),
-          findsOneWidget,
-          reason: 'dpr=$dpr logical=$logicalW x $logicalH',
-        );
-      }
-    });
+          expect(
+            tester.getSize(find.byKey(progKey)),
+            const Size(logicalW, logicalH),
+            reason: 'progressive dpr=$dpr',
+          );
+        }
+      },
+    );
 
     testWidgets(
-        'DPR test - ProjectProgressiveImage across standard DPRs',
-        (tester) async {
-      final image = ProjectImage(
-          fileId: '', thumbFileId: '', fileName: 'test.png', size: 0);
-      const logicalW = 200.0;
-      const logicalH = 150.0;
-
-      for (final dpr in [1.0, 1.5, 2.0, 2.625, 3.0, 3.5]) {
-        tester.view.devicePixelRatio = dpr;
-        tester.view.physicalSize = Size(logicalW * dpr, logicalH * dpr);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  key: ValueKey('prog-dpr-$dpr'),
-                  width: logicalW,
-                  height: logicalH,
-                  child: ProjectProgressiveImage(
-                      image: image, category: 'Web'),
-                ),
-              ),
-            ),
-          ),
+      'Owner MessagesTab shows OwnerInboxScreen with NotificationBell',
+      (tester) async {
+        await pumpResponsive(
+          tester,
+          child: MessagesTab(),
+          logicalSize: const Size(393, 852),
+          brightness: Brightness.light,
+          overrides: _messagesHubOwnerOverrides(),
         );
-        await tester.pump();
-
+        expect(find.byType(OwnerInboxScreen), findsOneWidget);
         expect(
-          find.byKey(ValueKey('prog-dpr-$dpr')),
+          find.byType(NotificationBell),
           findsOneWidget,
-          reason: 'dpr=$dpr progressive $logicalW x $logicalH',
+          reason: 'Owner inbox header must contain NotificationBell',
         );
-      }
-    });
-
-    testWidgets('Owner MessagesTab shows OwnerInboxScreen with NotificationBell',
-        (tester) async {
-      await pumpResponsive(
-        tester,
-        child: MessagesTab(),
-        logicalSize: const Size(393, 852),
-        brightness: Brightness.light,
-        overrides: _messagesHubOwnerOverrides(),
-      );
-      expect(find.byType(OwnerInboxScreen), findsOneWidget);
-      expect(find.byType(NotificationBell), findsOneWidget,
-          reason: 'Owner inbox header must contain NotificationBell');
-    });
+      },
+    );
   });
 }

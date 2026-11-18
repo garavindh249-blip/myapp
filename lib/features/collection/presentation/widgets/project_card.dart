@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../models/project.dart';
 import '../../models/project_image.dart';
 import '../../providers/collection_providers.dart';
@@ -96,23 +97,49 @@ class ProjectCard extends ConsumerWidget {
                         ),
                       ),
 
-                    if (saved)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Icon(
-                            Icons.bookmark,
-                            size: 16,
-                            color: scheme.onSecondaryContainer,
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: scheme.scrim.withValues(alpha: 0.35),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () async {
+                            try {
+                              final newState = !saved;
+                              await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(newState ? 'Saved' : 'Removed from saved'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              }
+                            } catch (e) {
+                              debugPrint('Could not update saved project: $e');
+                            }
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            child: Center(
+                              child: AnimatedScale(
+                                scale: saved ? 1.15 : 1.0,
+                                duration: const Duration(milliseconds: 150),
+                                child: Icon(
+                                  saved ? Icons.bookmark : Icons.bookmark_border,
+                                  size: 20,
+                                  color: saved ? AppTheme.brandGold : Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
+                    ),
 
                     // Moved away from top-right so it does not overlap saved.
                     if (isOwner)
@@ -185,7 +212,7 @@ class _StatusPill extends StatelessWidget {
         label,
         style: TextStyle(
           color: foreground,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),

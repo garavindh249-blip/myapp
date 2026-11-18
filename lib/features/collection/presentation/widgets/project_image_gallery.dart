@@ -175,29 +175,31 @@ class _ProjectImageGalleryState extends State<ProjectImageGallery> {
             ),
           ),
         ),
-        SizedBox(height: 10),
-        SizedBox(
-          height: ProjectImageGallery._thumbSize,
-          child: ListView.separated(
-            controller: _thumbController,
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            itemCount: images.length,
-            separatorBuilder: (_, _) => SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final image = images[index];
-              final selected = index == _index;
-              return _Thumb(
-                key: ValueKey('gallery_thumb_$index'),
-                index: index,
-                image: image,
-                category: widget.category,
-                selected: selected,
-                onTap: () => _select(index),
-              );
-            },
+        if (images.length > 1) ...[
+          SizedBox(height: 10),
+          SizedBox(
+            height: ProjectImageGallery._thumbSize,
+            child: ListView.separated(
+              controller: _thumbController,
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.zero,
+              itemCount: images.length,
+              separatorBuilder: (_, _) => SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final image = images[index];
+                final selected = index == _index;
+                return _Thumb(
+                  key: ValueKey('gallery_thumb_$index'),
+                  index: index,
+                  image: image,
+                  category: widget.category,
+                  selected: selected,
+                  onTap: () => _select(index),
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

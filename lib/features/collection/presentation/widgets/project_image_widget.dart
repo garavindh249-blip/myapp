@@ -329,7 +329,7 @@ class _ImageFallback extends StatelessWidget {
                 if (showLabel) ...[
                   SizedBox(height: 4),
                   Text(
-                    category,
+                    'Preview unavailable',
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

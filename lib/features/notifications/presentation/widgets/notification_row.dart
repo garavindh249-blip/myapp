@@ -81,7 +81,7 @@ class NotificationRow extends StatelessWidget {
                           Text(
                             time,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -173,7 +173,7 @@ class NotificationDayHeader extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
           color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.9),

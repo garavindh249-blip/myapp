@@ -77,7 +77,7 @@ class ProfileHeaderCard extends StatelessWidget {
                         'Owner',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onPrimary,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

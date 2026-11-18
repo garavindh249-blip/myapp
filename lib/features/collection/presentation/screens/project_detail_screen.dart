@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../features/chat/presentation/screens/chat_screen.dart';
 
+import '../../../../constants/project_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/demo_url.dart';
 import '../../data/demo_video_url.dart';
@@ -150,6 +151,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       onPressed: () => _toggleSaved(project, saved),
                       icon: Icon(
                         saved ? Icons.bookmark : Icons.bookmark_border,
+                        color: saved ? AppTheme.brandGold : Colors.white,
                       ),
                     ),
                     if (isOwner)
@@ -201,6 +203,14 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                             color: scheme.onSurface,
                           ),
                     ),
+                    SizedBox(height: 6),
+                    RupeePriceText(
+                      price: project.price,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -208,16 +218,33 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       children: [
                         _metaChip(
                           context,
-                          project.category,
-                          icon: Icons.category,
+                          projectCategoryLabel(project.category),
+                          icon: Icons.label_outline,
                         ),
                         _metaChip(
                           context,
                           project.projectType,
-                          icon: Icons.description,
+                          icon: Icons.code,
                         ),
                       ],
                     ),
+                    if (project.category == 'Template') ...[
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.info_outline, size: 16, color: scheme.onSurfaceVariant),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              kTemplateCategoryHelper,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -228,6 +255,11 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                               openProjectChat(context, ref, project),
                           icon: Icon(Icons.chat_bubble_outline, size: 18),
                           label: Text('Message'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                         ),
                         if (project.websiteUrl.trim().isNotEmpty)
                           OutlinedButton.icon(
@@ -235,6 +267,11 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                                 _launch(context, project.websiteUrl),
                             icon: Icon(Icons.open_in_new, size: 18),
                             label: Text('View Demo'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                           ),
                       ],
                     ),
@@ -273,10 +310,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
 
                     _SectionTitle(title: 'About This Project'),
                     SizedBox(height: 8),
-                    Text(
-                      project.description,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
+                    _ExpandableDescription(description: project.description),
 
                     if (project.features.isNotEmpty) ...[
                       SizedBox(height: 24),
@@ -347,7 +381,15 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
   Future<void> _toggleSaved(Project project, bool saved) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(projectRepositoryProvider).setSaved(project.id, !saved);
+      final newState = !saved;
+      await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(newState ? 'Saved' : 'Removed from saved'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       debugPrint('Could not update saved project: $e');
       messenger.showSnackBar(
@@ -359,6 +401,52 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
   }
 }
 
+class _ExpandableDescription extends StatefulWidget {
+  final String description;
+
+  const _ExpandableDescription({required this.description});
+
+  @override
+  State<_ExpandableDescription> createState() => _ExpandableDescriptionState();
+}
+
+class _ExpandableDescriptionState extends State<_ExpandableDescription> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectionArea(
+            child: Text(
+              widget.description,
+              maxLines: _expanded ? null : 6,
+              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+          if (widget.description.length > 250 || '\n'.allMatches(widget.description).length > 5) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(_expanded ? 'Show less' : 'Read more'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _StickyPurchaseBar extends StatelessWidget {
   final Project project;
   final bool isOwner;
@@ -367,17 +455,18 @@ class _StickyPurchaseBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final useRow = width >= 400 && textScale <= 1.0;
-
     final action = isOwner
         ? SizedBox(
             width: double.infinity,
+            height: 56,
             child: FilledButton.icon(
               onPressed: () => context.push('/upload', extra: project),
-              icon: Icon(Icons.edit_outlined),
-              label: Text('Edit project'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit project'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                shape: const RoundedRectangleBorder(borderRadius: AppTheme.brMd),
+              ),
             ),
           )
         : PurchaseButton(
@@ -387,33 +476,10 @@ class _StickyPurchaseBar extends StatelessWidget {
             isDisabled: !project.available,
           );
 
-    final price = RupeePriceText(
-      price: project.price,
-      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    final content = useRow
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(flex: 2, child: price),
-              SizedBox(width: 12),
-              Expanded(flex: 3, child: action),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [price, SizedBox(height: 8), action],
-          );
-
     return SafeArea(
       top: false,
       child: Container(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           border: Border(
@@ -422,7 +488,7 @@ class _StickyPurchaseBar extends StatelessWidget {
             ),
           ),
         ),
-        child: content,
+        child: action,
       ),
     );
   }

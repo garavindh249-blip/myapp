@@ -126,7 +126,7 @@ class ImageMessageBubble extends StatelessWidget {
             child: Text(
               formatBytes(media.size),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 color: MediaPalette.forMine(context, isMine).muted,
               ),
             ),
@@ -374,7 +374,7 @@ class _MediaDownloadButtonState extends State<MediaDownloadButton> {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 12,
               height: 1.25,
               color: Color(0xFF8A6D1F),
             ),

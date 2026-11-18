@@ -348,13 +348,17 @@ class _Bubble extends StatelessWidget {
       bottomRight: isMine ? Radius.circular(4) : radius,
     );
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sentColor = isDark ? const Color(0xFF4338CA) : Theme.of(context).colorScheme.primary;
+    final receivedColor = Theme.of(context).colorScheme.surfaceContainerHigh;
+
     return Container(
       padding:
           padding ?? EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: isMine ? Theme.of(context).colorScheme.primary : Colors.white,
+        color: isMine ? sentColor : receivedColor,
         borderRadius: shape,
-        border: isMine ? null : Border.all(color: Color(0xFFE5E3F0)),
+        border: isMine ? null : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -384,7 +388,7 @@ class _Meta extends StatelessWidget {
         Text(
           ChatTime.clock(message.createdAt.toLocal()),
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: isMine ? Colors.white70 : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),

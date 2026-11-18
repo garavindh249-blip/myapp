@@ -104,7 +104,7 @@ class ProfileTab extends ConsumerWidget {
                   _ProfileExpandableCard(
                     icon: Icons.history,
                     title: 'Activity',
-                    subtitle: 'Requests, saved and purchases',
+                    subtitle: 'Requests and tracking',
                     children: [
                       Divider(height: 1, indent: 70, endIndent: 16),
                       ProfileTile(
@@ -112,20 +112,6 @@ class ProfileTab extends ConsumerWidget {
                         title: 'My Requests',
                         subtitle: 'Track the projects you asked for',
                         onTap: () => context.push('/my-requests'),
-                      ),
-                      Divider(height: 1, indent: 70, endIndent: 16),
-                      ProfileTile(
-                        icon: Icons.bookmark_border,
-                        title: 'Saved Projects',
-                        subtitle: 'Projects you saved',
-                        onTap: () => context.push('/saved-projects'),
-                      ),
-                      Divider(height: 1, indent: 70, endIndent: 16),
-                      ProfileTile(
-                        icon: Icons.shopping_bag_outlined,
-                        title: 'My Purchases',
-                        subtitle: 'Projects you bought',
-                        onTap: () => context.push('/my-purchases'),
                       ),
                     ],
                   ),
@@ -136,7 +122,7 @@ class ProfileTab extends ConsumerWidget {
                   _ProfileExpandableCard(
                     icon: Icons.settings_outlined,
                     title: 'Settings',
-                    subtitle: 'Appearance, logout and account',
+                    subtitle: 'Appearance and account session',
                     children: [
                       Divider(height: 1, indent: 70, endIndent: 16),
                       ThemeSettingsTile(),
@@ -151,11 +137,18 @@ class ProfileTab extends ConsumerWidget {
                         danger: true,
                         onTap: () => _confirmLogout(context, ref),
                       ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Divider(height: 1),
-                      ),
-                      SizedBox(height: 4),
+                    ],
+                  ),
+
+                  SizedBox(height: 16),
+
+                  // 3. Danger zone card
+                  _ProfileExpandableCard(
+                    icon: Icons.warning_amber_rounded,
+                    title: 'Danger Zone',
+                    subtitle: 'Permanent account deletion',
+                    children: [
+                      Divider(height: 1, indent: 70, endIndent: 16),
                       ProfileTile(
                         icon: Icons.delete_outline,
                         title: 'Delete account',
@@ -168,7 +161,7 @@ class ProfileTab extends ConsumerWidget {
 
                   SizedBox(height: 16),
 
-                  // 3. More card
+                  // 4. More card
                   _ProfileExpandableCard(
                     icon: Icons.more_horiz,
                     title: 'More',

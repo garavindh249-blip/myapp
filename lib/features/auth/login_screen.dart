@@ -155,13 +155,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             shape: BoxShape.circle,
                             color: Color(0xFF102028),
                             border: Border.all(
-                              color: Color(0xFFE5B842)
+                              color: AppTheme.brandGold
                                   .withValues(alpha: 0.55),
                               width: 2.2,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Color(0xFFE5B842)
+                                color: AppTheme.brandGold
                                     .withValues(alpha: 0.28),
                                 blurRadius: 28,
                                 offset: Offset(0, 6),
@@ -181,7 +181,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               errorBuilder: (context, error, stackTrace) =>
                                   Icon(
                                 Icons.school,
-                                color: Color(0xFFE5B842),
+                                color: AppTheme.brandGold,
                                 size: 48,
                               ),
                             ),
@@ -263,11 +263,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: OutlinedButton(
                               onPressed: _loading ? null : _testLogin,
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Color(0xFFE5B842),
-                                disabledForegroundColor: Color(0xFFE5B842)
+                                foregroundColor: AppTheme.brandGold,
+                                disabledForegroundColor: AppTheme.brandGold
                                     .withValues(alpha: 0.5),
                                 side: BorderSide(
-                                  color: Color(0xFFE5B842)
+                                  color: AppTheme.brandGold
                                       .withValues(alpha: 0.55),
                                 ),
                                 shape: RoundedRectangleBorder(
@@ -292,7 +292,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Color(0xFFE5B842)
+                                      color: AppTheme.brandGold
                                           .withValues(alpha: 0.18),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
@@ -302,7 +302,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.6,
-                                        color: Color(0xFFE5B842),
+                                        color: AppTheme.brandGold,
                                       ),
                                     ),
                                   ),
@@ -323,7 +323,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           TextButton(
                             onPressed: _loading ? null : _skipLogin,
                             style: TextButton.styleFrom(
-                              foregroundColor: Color(0xFFFBBF24),
+                              foregroundColor: AppTheme.brandGold,
                             ),
                             child: Text(
                               'Skip login (DEV ONLY - not in release)',

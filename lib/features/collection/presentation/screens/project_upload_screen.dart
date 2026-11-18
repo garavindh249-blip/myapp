@@ -104,9 +104,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       // A legacy document can carry a category that is no longer in the
       // dropdown list; DropdownButtonFormField asserts on an unknown
       // initialValue, so fall back to null (owner must re-pick).
-      _category = projectCategories.contains(editing.category)
-          ? editing.category
-          : null;
+      _category = editing.category;
       _type = editing.projectType;
       _priceController.text = editing.price.toString();
       _websiteController.text = editing.websiteUrl;
@@ -131,6 +129,8 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         _featuresControllers.add(TextEditingController(text: feature));
         _featuresList.add(feature);
       }
+    } else {
+      _category = defaultProjectCategory;
     }
   }
 
@@ -863,7 +863,11 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                     labelText: 'Project Category *',
                     border: OutlineInputBorder(),
                   ),
-                  items: projectCategories.map((c) {
+                  items: [
+                    ...projectCategories,
+                    if (widget.editingProject != null && !projectCategories.contains(widget.editingProject!.category))
+                      widget.editingProject!.category,
+                  ].map((c) {
                     // The item's VALUE is the stored category; only the text
                     // shown to the owner uses the friendly label.
                     return DropdownMenuItem(
@@ -873,6 +877,17 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                   }).toList(),
                   onChanged: (v) => setState(() => _category = v),
                 ),
+                if (_category == 'Template') ...[
+                  SizedBox(height: 6),
+                  Text(
+                    kTemplateCategoryHelper,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
                 SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: _type,

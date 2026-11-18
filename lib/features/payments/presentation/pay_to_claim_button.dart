@@ -1,47 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../data/payment_api.dart' show PurchaseStatus;
 import '../providers/payment_providers.dart';
 import 'project_download_action.dart';
 import 'purchase_success_dialog.dart';
 
-/// The action shown beneath the automatic reply.
+/// The single shared Buy / Pay-to-Claim button widget used across the app
+/// (Project Detail screen, Chat payment card, etc.).
 ///
-/// Four states, and the difference matters:
-///
-///   * checking  — the server-side purchase status is still loading, so a quiet
-///                 placeholder is shown rather than flashing "Pay to Claim" at
-///                 someone who already owns the project.
-///   * idle/busy — "Pay to Claim".
-///   * failed    — an inline failure notice with a retry.
-///   * verified  — "Download Project", then Share + Open once the ZIP is saved.
-///
-/// VERIFIED COMES FROM THE SERVER. The controller's own `verified` state is only
-/// reached after `razorpay-verify-payment` confirmed the payment, and the
-/// additional [purchaseStatusProvider] check is what makes an ALREADY-PAID
-/// project show the download actions on a later visit instead of asking the
-/// student to pay again.
-///
-/// BLINK. When [highlightToken] increases (a repeat Buy scrolled the chat to
-/// this card), the action area pulses its border and glow EXACTLY TWICE and
-/// then returns to its normal appearance. The trigger is a monotonically
-/// increasing token, never a boolean, so an unrelated rebuild or a Firestore
-/// stream update with the same token can never restart the animation — only a
-/// fresh, intentional Buy action can.
-///
-/// The download half lives in [ProjectDownloadAction], shared verbatim with the
-/// My Purchases screen so both offer the same authorised action.
+/// Features:
+///   * Hero CTA styling: height 56, full width, rounded (AppTheme.brMd), subtle shadow.
+///   * Dedicated money action accent from AppTheme (`moneyActionOf`).
+///   * Label: "Buy now · ₹<price>" or "Buy now".
+///   * Robust states: checking, busy, unavailable, failed (with inline error + Retry using ColorScheme error), verified (download).
+///   * Two-pulse blink highlight support via [highlightToken].
 class PayToClaimButton extends ConsumerStatefulWidget {
   final String projectId;
   final String projectTitle;
   final String? amountLabel;
+  final bool isDisabled;
   final VoidCallback? onDownloaded;
-
-  /// Bumped once per intentional Buy action that lands on this card.
-  ///
-  /// Zero means "do not highlight". A strictly LARGER value than the previous
-  /// one starts exactly two blink cycles; the same value across rebuilds is
-  /// ignored, which is what keeps stream updates from re-triggering the effect.
   final int highlightToken;
 
   const PayToClaimButton({
@@ -49,6 +31,7 @@ class PayToClaimButton extends ConsumerStatefulWidget {
     required this.projectId,
     required this.projectTitle,
     this.amountLabel,
+    this.isDisabled = false,
     this.onDownloaded,
     this.highlightToken = 0,
   });
@@ -59,46 +42,28 @@ class PayToClaimButton extends ConsumerStatefulWidget {
 
 class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
     with SingleTickerProviderStateMixin {
-  /// Drives the two-blink highlight. Recreated when the token changes.
-  ///
-  /// A fresh controller per trigger (rather than one long-lived repeating one)
-  /// is what makes "exactly two cycles" structurally true: the animation runs
-  /// a FIXED sequence of two pulses and then stops on its own. There is no
-  /// repeat flag that could keep it going.
   AnimationController? _blink;
-
-  /// How many complete blink sequences this State has run. Used by tests to
-  /// assert the animation runs once per token change and never on rebuilds.
-  @visibleForTesting
-  int get blinkRunCount => _blinkRunCount;
   int _blinkRunCount = 0;
 
-  /// The pulse sequence: up-down, up-down, settle at 0 (normal appearance).
-  ///
-  /// Each half-cycle is 220 ms, so the full two-blink run is ~880 ms — long
-  /// enough to read as two deliberate attention pulses, short enough not to
-  /// feel like a nag. Value 0 at the end guarantees the button is left in its
-  /// normal state with no lingering tint.
+  @visibleForTesting
+  int get blinkRunCount => _blinkRunCount;
+
   static final TweenSequence<double> _sequence = TweenSequence<double>([
-    // Blink 1 up.
     TweenSequenceItem(
       tween: Tween<double>(begin: 0, end: 1)
           .chain(CurveTween(curve: Curves.easeOut)),
       weight: 1,
     ),
-    // Blink 1 down.
     TweenSequenceItem(
       tween: Tween<double>(begin: 1, end: 0)
           .chain(CurveTween(curve: Curves.easeIn)),
       weight: 1,
     ),
-    // Blink 2 up.
     TweenSequenceItem(
       tween: Tween<double>(begin: 0, end: 1)
           .chain(CurveTween(curve: Curves.easeOut)),
       weight: 1,
     ),
-    // Blink 2 down, and STOP at the normal appearance.
     TweenSequenceItem(
       tween: Tween<double>(begin: 1, end: 0)
           .chain(CurveTween(curve: Curves.easeIn)),
@@ -109,10 +74,6 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
   @override
   void initState() {
     super.initState();
-    // A widget mounted with a token already > 0 (the common case: the chat
-    // screen bumps the token right before this card is built) must blink too.
-    // didUpdateWidget never fires on initial mount, so this is the only place
-    // that can catch it.
     if (widget.highlightToken > 0) {
       _startBlink();
     }
@@ -121,8 +82,6 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
   @override
   void didUpdateWidget(PayToClaimButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // ONLY an increase starts a run. Equal or lower tokens are ignored, so
-    // rebuilds and stream updates can never restart the blink.
     if (widget.highlightToken > oldWidget.highlightToken) {
       _startBlink();
     }
@@ -137,15 +96,12 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
   void _startBlink() {
     _blink?.dispose();
     _blinkRunCount += 1;
-    // The controller length is one full two-pulse sequence; forward() runs it
-    // once and stops, so the animation cannot repeat on its own.
     final controller = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 880),
+      duration: const Duration(milliseconds: 880),
     );
     controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        // Leave the button in its normal appearance and free the controller.
         controller.dispose();
         if (identical(_blink, controller)) _blink = null;
         setState(() {});
@@ -171,9 +127,9 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
             projectTitle: widget.projectTitle,
             onDownloaded: widget.onDownloaded,
           );
+        } else if (widget.isDisabled) {
+          content = const _UnavailableButton();
         } else if (statusAsync.isLoading && controller.state == PayState.idle) {
-          // Still asking the backend whether this is already owned. Show a
-          // neutral "checking" state rather than "Pay to Claim".
           content = const _CheckingPurchase();
         } else {
           content = switch (controller.state) {
@@ -181,12 +137,14 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
                 message: controller.message,
                 onRetry: () => _start(context, controller),
               ),
-            PayState.cancelled => _PayButton(
+            PayState.cancelled => _BuyActionButton(
                 busy: false,
+                amountLabel: widget.amountLabel,
                 onPressed: () => _start(context, controller),
               ),
-            _ => _PayButton(
+            _ => _BuyActionButton(
                 busy: controller.isBusy,
+                amountLabel: widget.amountLabel,
                 onPressed: controller.isBusy
                     ? null
                     : () => _start(context, controller),
@@ -194,10 +152,6 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
           };
         }
 
-        // Wrap whatever action is showing (Pay, Checking, Failure, Download)
-        // in the blink highlight so the student's eye is drawn to the right
-        // place. With no active blink the wrapper is a plain pass-through, so
-        // the normal appearance is byte-for-byte what it was before.
         return _BlinkHighlight(
           animation: _blink,
           child: content,
@@ -210,28 +164,31 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
     BuildContext context,
     PayToClaimController controller,
   ) async {
+    debugPrint('[BUY] tap received projectId=${widget.projectId}');
+    final statusAsync = ref.read(purchaseStatusProvider(widget.projectId));
+    if (statusAsync.valueOrNull?.verified ?? false) return;
+
     final messenger = ScaffoldMessenger.of(context);
     final outcome = await controller.claim(widget.projectId);
+    debugPrint(
+      '[BUY] claim finished state=${outcome.state} message="${outcome.message}"',
+    );
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     switch (outcome.state) {
       case PayState.verified:
-        // The ONLY path to the success dialog, and it is reached only when the
-        // backend confirmed the payment.
         await PurchaseSuccessDialog.show(
           context,
           projectId: widget.projectId,
           projectTitle: widget.projectTitle,
           amountLabel: widget.amountLabel,
         );
-        // Make the card re-check and settle on the download actions.
         ref.invalidate(purchaseStatusProvider(widget.projectId));
       case PayState.cancelled:
-        // Deliberately silent. Dismissing a payment sheet is a normal thing to
-        // do and must not be dressed up as an error.
         break;
       default:
+        // Persistent inline error handled via state, but also keep snackbar fallback
         messenger.showSnackBar(
           SnackBar(
             content: Text(outcome.message),
@@ -247,12 +204,6 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
   }
 }
 
-/// Draws a subtle attention pulse around its child while [animation] runs.
-///
-/// The highlight is a border + soft outer glow in the app's primary colour,
-/// interpolated by the animation value. When the animation is null (no blink
-/// requested) or has completed, the child is returned untouched, so the normal
-/// appearance is never permanently altered.
 class _BlinkHighlight extends StatelessWidget {
   final Animation<double>? animation;
   final Widget child;
@@ -268,17 +219,12 @@ class _BlinkHighlight extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, cachedChild) {
-        // Map the linear 0→1 controller through the two-pulse sequence so the
-        // highlight rises and falls exactly twice before settling at 0.
         final t = _PayToClaimButtonState._sequence.evaluate(animation);
         if (t <= 0) return cachedChild!;
 
-        // Subtle: a 2px primary border at full pulse, plus a soft glow that
-        // never becomes a hard outline. Works on the white chat background and
-        // reads clearly without being distracting.
         return DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: AppTheme.brMd,
             border: Border.all(
               color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.85 * t),
               width: 2,
@@ -298,59 +244,112 @@ class _BlinkHighlight extends StatelessWidget {
   }
 }
 
-/// Shown while the backend is being asked whether the project is owned.
 class _CheckingPurchase extends StatelessWidget {
   const _CheckingPurchase();
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
-      height: 48,
+      height: 56,
       child: OutlinedButton.icon(
-        // Not tappable: there is nothing to do until the answer arrives.
         onPressed: null,
         icon: SizedBox(
           width: 18,
           height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSurfaceVariant),
         ),
         label: Text('Checking purchase...'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          shape: const RoundedRectangleBorder(borderRadius: AppTheme.brMd),
+        ),
       ),
     );
   }
 }
 
-class _PayButton extends StatelessWidget {
-  final bool busy;
-  final VoidCallback? onPressed;
-
-  const _PayButton({required this.busy, this.onPressed});
+class _UnavailableButton extends StatelessWidget {
+  const _UnavailableButton();
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
-      // 48dp minimum touch target.
-      height: 48,
+      height: 56,
       child: FilledButton.icon(
-        onPressed: onPressed,
-        icon: busy
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Icon(Icons.lock_open, size: 20),
-        label: Text(busy ? 'Opening payment...' : 'Pay to Claim'),
+        onPressed: null,
+        icon: const Icon(Icons.remove_circle_outline, size: 20),
+        label: const Text('Currently unavailable'),
         style: FilledButton.styleFrom(
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          backgroundColor: scheme.surfaceContainerHigh,
+          foregroundColor: scheme.onSurfaceVariant,
+          minimumSize: const Size.fromHeight(56),
+          shape: const RoundedRectangleBorder(borderRadius: AppTheme.brMd),
+        ),
+      ),
+    );
+  }
+}
+
+class _BuyActionButton extends StatelessWidget {
+  final bool busy;
+  final String? amountLabel;
+  final VoidCallback? onPressed;
+
+  const _BuyActionButton({
+    required this.busy,
+    this.amountLabel,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = AppTheme.moneyActionOf(context);
+    final foreground = AppTheme.moneyActionOnOf(context);
+    final labelText = (amountLabel != null && amountLabel!.isNotEmpty)
+        ? (amountLabel!.startsWith('₹') ? 'Buy now · $amountLabel' : 'Buy now · ₹$amountLabel')
+        : 'Buy now';
+
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppTheme.brMd,
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: 0.25),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: FilledButton.icon(
+          onPressed: onPressed,
+          icon: busy
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                  ),
+                )
+              : Icon(Icons.shopping_bag_outlined, size: 20, color: foreground),
+          label: Text(
+            busy ? 'Opening payment...' : labelText,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: foreground),
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: foreground,
+            minimumSize: const Size.fromHeight(56),
+            shape: const RoundedRectangleBorder(borderRadius: AppTheme.brMd),
+            elevation: 0,
           ),
         ),
       ),
@@ -366,12 +365,13 @@ class _FailureNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: EdgeInsets.all(12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.shade200),
+        color: scheme.errorContainer,
+        borderRadius: AppTheme.brMd,
+        border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,25 +379,29 @@ class _FailureNotice extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.error_outline, size: 20, color: Colors.red.shade700),
-              SizedBox(width: 8),
+              Icon(Icons.error_outline, size: 20, color: scheme.error),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   message,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.red.shade900),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onErrorContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
               onPressed: onRetry,
-              icon: Icon(Icons.refresh, size: 18),
-              label: Text('Try again'),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Retry'),
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.error,
+              ),
             ),
           ),
         ],

@@ -33,7 +33,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   bool _keyboardOpen = false;
 
   /// Material 3 NavigationBar default height (content, excluding safe area).
-  static const double _navBarContentHeight = 80;
+  static const double _navBarContentHeight = 68;
 
   @override
   void initState() {
@@ -155,17 +155,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
         NavigationDestination(
           icon: _messagesIcon(Icons.inbox_outlined, unseenRequests),
           selectedIcon: _messagesIcon(Icons.inbox, unseenRequests),
-          label: 'Request',
+          label: 'Requests',
         )
       else
         NavigationDestination(
           icon: Icon(Icons.edit_note_outlined),
           selectedIcon: Icon(Icons.edit_note),
-          label: 'Request',
+          label: 'Request Project',
         ),
       NavigationDestination(
-        icon: _messagesIcon(Icons.message_outlined, unread),
-        selectedIcon: _messagesIcon(Icons.message, unread),
+        icon: _messagesIcon(Icons.chat_bubble_outline, unread),
+        selectedIcon: _messagesIcon(Icons.chat_bubble, unread),
         label: 'Messages',
       ),
       NavigationDestination(

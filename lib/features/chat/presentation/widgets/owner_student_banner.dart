@@ -103,7 +103,7 @@ class _Line extends StatelessWidget {
                   Text(
                     detail!,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),

@@ -86,7 +86,7 @@ class InboxRow extends StatelessWidget {
                       Text(
                         ChatTime.inboxStamp(chat.lastMessageAt?.toLocal()),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: unread > 0
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -147,7 +147,7 @@ class InboxRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Theme.of(context).colorScheme.primary,
                               ),

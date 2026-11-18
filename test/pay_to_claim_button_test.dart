@@ -88,25 +88,25 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('not-owned project offers Pay to Claim', (tester) async {
+  testWidgets('not-owned project offers Buy now', (tester) async {
     await tester.pumpWidget(
       _app(_base(status: const PurchaseStatus.none('p1'), record: null)),
     );
     await _settle(tester);
 
-    expect(find.text('Pay to Claim'), findsOneWidget);
+    expect(find.textContaining('Buy now'), findsOneWidget);
     expect(find.text('Download Project'), findsNothing);
     expect(find.text('Share'), findsNothing);
   });
 
-  testWidgets('already-owned project offers Download instead of Pay', (
+  testWidgets('already-owned project offers Download instead of Buy now', (
     tester,
   ) async {
     await tester.pumpWidget(_app(_base(status: _verified, record: null)));
     await _settle(tester);
 
     expect(find.text('Download Project'), findsOneWidget);
-    expect(find.text('Pay to Claim'), findsNothing);
+    expect(find.textContaining('Buy now'), findsNothing);
   });
 
   testWidgets('already-downloaded project offers Share and Open', (
@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Share'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Download Project'), findsNothing);
-    expect(find.text('Pay to Claim'), findsNothing);
+    expect(find.textContaining('Buy now'), findsNothing);
   });
 
   testWidgets('a record whose file is gone falls back to Download', (
@@ -133,16 +133,16 @@ void main() {
     expect(find.text('Share'), findsNothing);
   });
 
-  testWidgets('a paid project never flashes the Pay button first', (
+  testWidgets('a paid project never flashes the Buy now button first', (
     tester,
   ) async {
     await tester.pumpWidget(_app(_base(status: _verified, record: _record())));
     // The very first frame, before the status resolves, must not be the pay
     // action (the whole point of the "already paid" fix).
-    expect(find.text('Pay to Claim'), findsNothing);
+    expect(find.textContaining('Buy now'), findsNothing);
 
     await _settle(tester);
-    expect(find.text('Pay to Claim'), findsNothing);
+    expect(find.textContaining('Buy now'), findsNothing);
     expect(find.text('Share'), findsOneWidget);
   });
 

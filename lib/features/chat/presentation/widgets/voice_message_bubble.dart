@@ -169,7 +169,7 @@ class _VoiceMessageBubbleState extends State<VoiceMessageBubble> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: _error != null
                               ? palette.onSurface
@@ -191,7 +191,7 @@ class _VoiceMessageBubbleState extends State<VoiceMessageBubble> {
                     SizedBox(width: 6),
                     Text(
                       formatDuration(total),
-                      style: TextStyle(fontSize: 11, color: palette.muted),
+                      style: TextStyle(fontSize: 12, color: palette.muted),
                     ),
                   ],
                 ),

@@ -19,11 +19,10 @@ final userStatusProvider = Provider<bool>((ref) {
 /// Real enforcement lives in the Firestore rules and the OWNER_EMAILS secret.
 final ownerStatusProvider = Provider<bool>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
-  final email = user?.email;
+  final email = user?.email?.trim().toLowerCase();
   // Trimmed as well as lower-cased, so a stray space from the provider cannot
   // silently hide the owner UI.
-  return email != null &&
-      email.trim().toLowerCase() == ownerEmail.trim().toLowerCase();
+  return email != null && ownerEmails.contains(email);
 });
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -116,7 +115,8 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
     var result = projects;
 
     if (category != null) {
-      result = result.where((p) => p.category == category).toList();
+      final group = categoryFilterGroups[category] ?? [category];
+      result = result.where((p) => group.contains(p.category)).toList();
     }
 
     if (query.isNotEmpty) {

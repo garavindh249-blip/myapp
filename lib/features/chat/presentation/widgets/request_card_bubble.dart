@@ -49,7 +49,7 @@ class RequestCardBubble extends StatelessWidget {
               child: Text(
                 'Request sent',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: accent,
                 ),

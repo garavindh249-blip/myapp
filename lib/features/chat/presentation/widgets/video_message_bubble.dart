@@ -107,7 +107,7 @@ class VideoMessageBubble extends StatelessWidget {
                               ? 'Uploading video… ${(fraction * 100).round()}%'
                               : 'Uploading video…',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
                           ),
@@ -132,7 +132,7 @@ class VideoMessageBubble extends StatelessWidget {
                         formatDuration(media.durationMs!),
                       formatBytes(media.size),
                     ].join(' · '),
-                    style: TextStyle(fontSize: 11, color: palette.muted),
+                    style: TextStyle(fontSize: 12, color: palette.muted),
                   ),
                 ],
               ),

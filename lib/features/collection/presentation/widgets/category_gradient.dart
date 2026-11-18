@@ -17,6 +17,11 @@ class CategoryGradient {
 
   static const Map<String, CategoryGradient> _cache = {
     // Current categories (see project_constants.dart).
+    'Template': CategoryGradient([
+      Color(0xFF0D9488),
+      Color(0xFF115E59),
+      Color(0xFF2DD4BF),
+    ]),
     'Web Project': CategoryGradient([
       Color(0xFF0F766E),
       Color(0xFF134E4A),

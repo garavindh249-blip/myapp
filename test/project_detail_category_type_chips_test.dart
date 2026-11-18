@@ -151,11 +151,11 @@ void main() {
       final categoryIcon = tester.widget<Icon>(
         find.descendant(
           of: categoryChip,
-          matching: find.byIcon(Icons.category),
+          matching: find.byIcon(Icons.label_outline),
         ),
       );
       final typeIcon = tester.widget<Icon>(
-        find.descendant(of: typeChip, matching: find.byIcon(Icons.description)),
+        find.descendant(of: typeChip, matching: find.byIcon(Icons.code)),
       );
 
       final scheme = AppTheme.dark.colorScheme;
@@ -197,8 +197,8 @@ void main() {
 
       final scheme = AppTheme.light.colorScheme;
       for (final entry in <MapEntry<String, IconData>>[
-        MapEntry(project.category, Icons.category),
-        MapEntry(project.projectType, Icons.description),
+        MapEntry(project.category, Icons.label_outline),
+        MapEntry(project.projectType, Icons.code),
       ]) {
         final chip = _chipForLabel(tester, entry.key);
         expect(chip.backgroundColor, scheme.surfaceContainer);
@@ -228,7 +228,7 @@ void main() {
       );
 
       expect(find.text('₹499'), findsWidgets);
-      expect(find.text('Pay to Claim'), findsOneWidget);
+      expect(find.textContaining('Buy now'), findsOneWidget);
       expect(find.text('Message'), findsOneWidget);
     });
   });

@@ -41,10 +41,8 @@ class CollectionHeader extends ConsumerWidget {
     );
 
     if (embedded) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: searchField,
-      );
+      // Search is owned by the parent hub; nothing to render here.
+      return const SizedBox.shrink();
     }
 
     return Padding(

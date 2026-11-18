@@ -15,7 +15,7 @@ class HubTabItem {
 /// Equal-width segments inside a rounded track (radius 14, surfaceContainer).
 /// Selected segment fills with primary/onPrimary; unselected uses
 /// surfaceContainer/onSurfaceVariant. Always 48dp tall tap targets.
-/// Scrolls horizontally when labels do not fit (text scale 2.0 on narrow screens).
+/// Scrolls horizontally when labels do not fit.
 class HubTabBar extends StatelessWidget implements PreferredSizeWidget {
   const HubTabBar({
     super.key,
@@ -38,22 +38,63 @@ class HubTabBar extends StatelessWidget implements PreferredSizeWidget {
     return Container(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _HubSegment(
-                item: items[i],
-                index: i,
-                selected: i == selectedIndex,
-                onTap: () => onSelected(i),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScaler = MediaQuery.textScalerOf(context);
+          double totalWidth = 0;
+          for (final item in items) {
+            final textSpan = TextSpan(
+              text: item.label,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            );
+            final textPainter = TextPainter(
+              text: textSpan,
+              textDirection: TextDirection.ltr,
+              textScaler: textScaler,
+            )..layout();
+            totalWidth += textPainter.width + 24 + (item.badgeCount > 0 ? 30 : 0) + 8;
+          }
+          if (items.isNotEmpty) totalWidth -= 8;
+
+          final fits = totalWidth <= (constraints.maxWidth - 32);
+
+          if (fits) {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _HubSegment(
+                      item: items[i],
+                      index: i,
+                      selected: i == selectedIndex,
+                      onTap: () => onSelected(i),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          } else {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const ClampingScrollPhysics(),
+              child: Row(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    _HubSegment(
+                      item: items[i],
+                      index: i,
+                      selected: i == selectedIndex,
+                      onTap: () => onSelected(i),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ],
-        ),
+            );
+          }
+        },
       ),
     );
   }
@@ -100,17 +141,22 @@ class _HubSegment extends StatelessWidget {
               value: item.badgeCount > 0 ? '${item.badgeCount} unread' : null,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (item.badgeCount > 0) ...[
                     _HubBadge(count: item.badgeCount, color: scheme.error),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: fg,
+                  Flexible(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: fg,
+                      ),
                     ),
                   ),
                 ],

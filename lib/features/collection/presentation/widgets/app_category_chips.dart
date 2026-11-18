@@ -63,7 +63,11 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return FilterChip(
-      label: Text(label),
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.visible,
+      ),
       selected: selected,
       onSelected: (isSelected) {
         if (isSelected) onSelected?.call();
@@ -79,8 +83,8 @@ class _Chip extends StatelessWidget {
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
         color: selected ? scheme.onPrimary : scheme.onSurface,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      visualDensity: VisualDensity.standard,
       showCheckmark: selected,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
