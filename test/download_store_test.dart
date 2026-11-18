@@ -14,7 +14,7 @@ import 'package:myapp/features/payments/data/download_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const store = DownloadStore();
+  final store = DownloadStore();
 
   DownloadRecord recordFor(String projectId, {String path = '/tmp/index.zip'}) {
     return DownloadRecord(

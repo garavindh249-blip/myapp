@@ -53,8 +53,10 @@ void main() {
       ]);
 
       expect(find.text('Preview Images'), findsOneWidget);
-      // 1 main preview + 3 thumbnails.
-      expect(find.byType(ProjectImageWidget), findsNWidgets(4));
+      // The main pager renders through ProjectProgressiveImage; the 3
+      // thumbnails render through ProjectImageWidget.
+      expect(find.byType(ProjectProgressiveImage), findsOneWidget);
+      expect(find.byType(ProjectImageWidget), findsNWidgets(3));
       expect(find.byKey(const ValueKey('gallery_thumb_0')), findsOneWidget);
       expect(find.byKey(const ValueKey('gallery_thumb_1')), findsOneWidget);
       expect(find.byKey(const ValueKey('gallery_thumb_2')), findsOneWidget);
