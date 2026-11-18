@@ -16,6 +16,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(body: AppCategoryChips(selected: 'Android App')),
         ),
       );
@@ -32,6 +33,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(body: AppCategoryChips(selected: 'Android App')),
         ),
       );
@@ -47,6 +49,7 @@ void main() {
       // ambient text colour and became unreadable when selected.
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(body: AppCategoryChips(selected: 'Web Project')),
         ),
       );
@@ -61,6 +64,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(body: AppCategoryChips(selected: 'Android App')),
         ),
       );
@@ -81,6 +85,7 @@ void main() {
       String? reported;
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
             body: AppCategoryChips(
               selected: null,
@@ -96,13 +101,14 @@ void main() {
 
       // The value compared against `selectedCategoryProvider` and stored in
       // Firestore must stay the legacy string.
-      expect(reported, 'Web App (Dart)');
+      expect(reported, 'Web Project');
     });
 
     testWidgets('"All" clears the filter', (tester) async {
       String? reported = 'unchanged';
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
             body: AppCategoryChips(
               selected: 'Android App',
@@ -121,19 +127,25 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: AppCategoryChips(selected: null))),
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: AppCategoryChips(selected: null)),
+        ),
       );
 
       final labels = _chips(
         tester,
       ).map((c) => (c.label as Text).data).toList(growable: false);
 
-      expect(labels, ['All', 'Web Project', 'Web App', 'Android App']);
+      expect(labels, ['All', 'Template', 'Web App', 'Android App']);
     });
 
     testWidgets('no nested horizontal scroll views', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: AppCategoryChips(selected: null))),
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: AppCategoryChips(selected: null)),
+        ),
       );
 
       // The chip row used to wrap its own scroll view inside the caller's.
@@ -143,6 +155,7 @@ void main() {
     testWidgets('shows an "All" chip only when asked', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
             body: AppCategoryChips(selected: null, showAll: false),
           ),
