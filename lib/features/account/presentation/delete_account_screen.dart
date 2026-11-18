@@ -102,7 +102,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             SizedBox(height: 4),
             Text(
               'Permanently. This cannot be undone.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             SizedBox(height: 12),
             for (final item in kAccountDeletionRemoves) ...[
@@ -148,7 +151,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             SizedBox(height: 4),
             Text(
               'We are telling you this now, not after you ask.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             SizedBox(height: 12),
             for (final item in kAccountDeletionKeeps) ...[
@@ -160,7 +166,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     child: Icon(
                       Icons.info_outline,
                       size: 16,
-                      color: Colors.black54,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   SizedBox(width: 8),
@@ -304,7 +310,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 SizedBox(height: 12),
                 Text(
                   'You can close the app now. It will sign you out.',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

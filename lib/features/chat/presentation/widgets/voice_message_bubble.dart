@@ -282,13 +282,15 @@ class _PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 40,
-      height: 40,
+      width: 48,
+      height: 48,
       child: IconButton.filled(
         onPressed: onTap,
         style: IconButton.styleFrom(
           backgroundColor: palette.onSurface,
-          foregroundColor: palette.onPurple ? Theme.of(context).colorScheme.primary : Colors.white,
+          foregroundColor: palette.onPurple
+              ? Theme.of(context).colorScheme.primary
+              : Colors.white,
           disabledBackgroundColor: palette.disabled,
           disabledForegroundColor: palette.muted,
           shape: CircleBorder(),

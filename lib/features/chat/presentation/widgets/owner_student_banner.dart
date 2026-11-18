@@ -42,7 +42,10 @@ class OwnerStudentBanner extends StatelessWidget {
               if (chat.college.isNotEmpty) chat.college,
               if (chat.department.isNotEmpty) chat.department,
             ].join(' · '),
-            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           if (lastRequest != null) ...[
             SizedBox(height: 8),
@@ -77,9 +80,9 @@ class _Line extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Color(0xFFE5E3F0)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         children: [

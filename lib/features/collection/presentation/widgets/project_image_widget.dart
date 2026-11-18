@@ -310,7 +310,7 @@ class _ImageFallback extends StatelessWidget {
           // Drop optional parts when there is not enough vertical room.
           final showLabel = !isBounded || availableHeight >= 48;
           final showRetry =
-              onRetry != null && (!isBounded || availableHeight >= 84);
+              onRetry != null && (!isBounded || availableHeight >= 124);
 
           final iconSize = isBounded && availableHeight < 48
               ? (availableHeight * 0.55).clamp(14.0, 26.0)
@@ -350,7 +350,7 @@ class _ImageFallback extends StatelessWidget {
                         horizontal: 12,
                         vertical: 4,
                       ),
-                      minimumSize: Size.zero,
+                      minimumSize: const Size(0, 48),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text('Retry', style: TextStyle(fontSize: 12)),

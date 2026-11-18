@@ -232,14 +232,17 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       SizedBox(height: 8),
                       Row(
                         children: [
-                          Icon(Icons.info_outline, size: 16, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: scheme.onSurfaceVariant,
+                          ),
                           SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               kTemplateCategoryHelper,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ),
                         ],
@@ -257,7 +260,10 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                           label: Text('Message'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                         ),
@@ -269,7 +275,10 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                             label: Text('View Demo'),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
@@ -425,17 +434,20 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
             child: Text(
               widget.description,
               maxLines: _expanded ? null : 6,
-              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              overflow: _expanded
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
           ),
-          if (widget.description.length > 250 || '\n'.allMatches(widget.description).length > 5) ...[
+          if (widget.description.length > 250 ||
+              '\n'.allMatches(widget.description).length > 5) ...[
             const SizedBox(height: 6),
             TextButton(
               onPressed: () => setState(() => _expanded = !_expanded),
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 32),
+                minimumSize: const Size(0, 48),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(_expanded ? 'Show less' : 'Read more'),
@@ -465,7 +477,9 @@ class _StickyPurchaseBar extends StatelessWidget {
               label: const Text('Edit project'),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                shape: const RoundedRectangleBorder(borderRadius: AppTheme.brMd),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppTheme.brMd,
+                ),
               ),
             ),
           )
@@ -544,7 +558,9 @@ class _WatchDemoCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(

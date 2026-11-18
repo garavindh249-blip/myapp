@@ -24,7 +24,7 @@ class ProjectImageWidget extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: Colors.grey.shade300,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -54,7 +54,7 @@ class ProjectImageWidget extends StatelessWidget {
               ),
               child: Text(
                 'thumb',
-                style: TextStyle(color: Colors.white, fontSize: 10),
+                style: TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
           ),

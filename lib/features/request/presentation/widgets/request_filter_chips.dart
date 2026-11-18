@@ -27,7 +27,7 @@ class RequestFilterChips extends StatelessWidget {
     final total = counts.values.fold<int>(0, (sum, n) => sum + n);
 
     return SizedBox(
-      height: 40,
+      height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: 16),

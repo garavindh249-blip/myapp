@@ -18,7 +18,7 @@ class InboxRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,10 +36,7 @@ class InboxRow extends StatelessWidget {
                     right: -2,
                     top: -2,
                     child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       constraints: BoxConstraints(minWidth: 18),
                       decoration: BoxDecoration(
                         color: Color(0xFFE5484D),
@@ -124,12 +121,11 @@ class InboxRow extends StatelessWidget {
                   if (chat.lastProject != null) ...[
                     SizedBox(height: 8),
                     Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(

@@ -110,9 +110,7 @@ class ImageMessageBubble extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: progress == 0 ? null : progress,
                         backgroundColor: palette.progressTrack,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.white,
-                        ),
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ),
                   ),
@@ -403,8 +401,8 @@ class _CircleAction extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: SizedBox(
-        width: 32,
-        height: 32,
+        width: 48,
+        height: 48,
         child: IconButton(
           onPressed: onPressed,
           padding: EdgeInsets.zero,
@@ -414,7 +412,7 @@ class _CircleAction extends StatelessWidget {
             disabledForegroundColor: palette.disabled,
             shape: CircleBorder(),
           ),
-          icon: Icon(icon, size: 17),
+          icon: Icon(icon, size: 20),
         ),
       ),
     );

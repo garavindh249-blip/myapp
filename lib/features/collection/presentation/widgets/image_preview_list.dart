@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-
 /// A single row model for the upload form's image list, so the widget does
 /// not need to know about _ImageEntry (which is private to the screen).
 class ImagePreviewEntry {
@@ -15,11 +14,7 @@ class ImagePreviewEntry {
   /// Failure message for this row, if the last upload attempt failed.
   final String? error;
 
-  ImagePreviewEntry({
-    required this.preview,
-    required this.label,
-    this.error,
-  });
+  ImagePreviewEntry({required this.preview, required this.label, this.error});
 }
 
 /// Reorderable preview list used by the upload form.
@@ -55,12 +50,14 @@ class ImagePreviewList extends StatelessWidget {
             height: 96,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               'No images yet',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else
@@ -132,12 +129,14 @@ class _ImagePreviewCard extends StatelessWidget {
                   )
                 : Container(
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       Icons.image_outlined,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
           ),
@@ -151,7 +150,10 @@ class _ImagePreviewCard extends StatelessWidget {
                   'Upload failed',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: Colors.red),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 )
               : Text(
                   index == 0 ? 'Cover image' : 'Image ${index + 1}',
@@ -163,22 +165,32 @@ class _ImagePreviewCard extends StatelessWidget {
               if (index == 0)
                 Padding(
                   padding: EdgeInsets.only(right: 4),
-                  child: Icon(Icons.star, size: 18, color: Theme.of(context).colorScheme.primary),
+                  child: Icon(
+                    Icons.star,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               if (onRetry != null)
                 IconButton(
-                  icon: Icon(Icons.refresh, color: Theme.of(context).colorScheme.primary),
+                  icon: Icon(
+                    Icons.refresh,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   tooltip: 'Retry upload',
                   onPressed: onRetry,
                 ),
               IconButton(
                 icon: Icon(
                   Icons.remove_circle_outline,
-                  color: Colors.red,
+                  color: Theme.of(context).colorScheme.error,
                 ),
                 onPressed: onRemove,
               ),
-              Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              Icon(
+                Icons.drag_handle,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../data/download_store.dart';
 import '../data/payment_api.dart';
 import '../data/project_download_service.dart';
@@ -113,14 +114,20 @@ class _ProjectDownloadActionState extends ConsumerState<ProjectDownloadAction> {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Theme.of(context).brightness == Brightness.dark
+                            ? AppTheme.moneyActionOnDark
+                            : Colors.white,
+                      ),
                     ),
                   )
                 : Icon(Icons.download, size: 20),
             label: Text(_busy ? 'Downloading...' : 'Download Project'),
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
-              foregroundColor: Colors.white,
+              backgroundColor: AppTheme.successOf(context),
+              foregroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? AppTheme.moneyActionOnDark
+                  : Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -131,14 +138,18 @@ class _ProjectDownloadActionState extends ConsumerState<ProjectDownloadAction> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.verified, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.verified,
+              size: 16,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             SizedBox(width: 6),
             Flexible(
               child: Text(
                 'Payment verified. This project is yours.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -397,9 +408,9 @@ class _SavedActions extends StatelessWidget {
             Flexible(
               child: Text(
                 'Saved as ${record.fileName}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],

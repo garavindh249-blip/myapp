@@ -561,7 +561,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                         child: Text(
                           'Will be uploaded on save',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: Theme.of(context).colorScheme.tertiary,
                             fontStyle: FontStyle.italic,
                           ),
@@ -863,18 +863,22 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                     labelText: 'Project Category *',
                     border: OutlineInputBorder(),
                   ),
-                  items: [
-                    ...projectCategories,
-                    if (widget.editingProject != null && !projectCategories.contains(widget.editingProject!.category))
-                      widget.editingProject!.category,
-                  ].map((c) {
-                    // The item's VALUE is the stored category; only the text
-                    // shown to the owner uses the friendly label.
-                    return DropdownMenuItem(
-                      value: c,
-                      child: Text(projectCategoryLabel(c)),
-                    );
-                  }).toList(),
+                  items:
+                      [
+                        ...projectCategories,
+                        if (widget.editingProject != null &&
+                            !projectCategories.contains(
+                              widget.editingProject!.category,
+                            ))
+                          widget.editingProject!.category,
+                      ].map((c) {
+                        // The item's VALUE is the stored category; only the text
+                        // shown to the owner uses the friendly label.
+                        return DropdownMenuItem(
+                          value: c,
+                          child: Text(projectCategoryLabel(c)),
+                        );
+                      }).toList(),
                   onChanged: (v) => setState(() => _category = v),
                 ),
                 if (_category == 'Template') ...[
@@ -904,7 +908,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                 TextFormField(
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Price (â‚¹) *',
+                    labelText: 'Price (₹) *',
                     border: OutlineInputBorder(),
                   ),
                   controller: _priceController,

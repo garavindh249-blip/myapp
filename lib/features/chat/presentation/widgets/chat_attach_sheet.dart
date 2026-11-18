@@ -61,7 +61,9 @@ class _ChatAttachSheetState extends State<ChatAttachSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.black26,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -154,10 +156,16 @@ class _Tile extends StatelessWidget {
                       )
                     : DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(26),
                         ),
-                        child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 26),
+                        child: Icon(
+                          icon,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 26,
+                        ),
                       ),
               ),
               SizedBox(height: 8),
