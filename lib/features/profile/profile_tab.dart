@@ -142,26 +142,7 @@ class ProfileTab extends ConsumerWidget {
 
                   SizedBox(height: 16),
 
-                  // 3. Danger zone card
-                  _ProfileExpandableCard(
-                    icon: Icons.warning_amber_rounded,
-                    title: 'Danger Zone',
-                    subtitle: 'Permanent account deletion',
-                    children: [
-                      Divider(height: 1, indent: 70, endIndent: 16),
-                      ProfileTile(
-                        icon: Icons.delete_outline,
-                        title: 'Delete account',
-                        subtitle: 'Remove your account and data',
-                        danger: true,
-                        onTap: () => context.push('/delete-account'),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(height: 16),
-
-                  // 4. More card
+                  // 3. More card
                   _ProfileExpandableCard(
                     icon: Icons.more_horiz,
                     title: 'More',
@@ -197,6 +178,26 @@ class ProfileTab extends ConsumerWidget {
                     ],
                   ),
 
+                  SizedBox(height: 16),
+
+                  // 4. Danger zone - last block, error-colored.
+                  _ProfileExpandableCard(
+                    icon: Icons.warning_amber_rounded,
+                    title: 'Danger zone',
+                    subtitle: 'Permanent account deletion',
+                    danger: true,
+                    children: [
+                      Divider(height: 1, indent: 70, endIndent: 16),
+                      ProfileTile(
+                        icon: Icons.delete_outline,
+                        title: 'Delete account',
+                        subtitle: 'Remove your account and data',
+                        danger: true,
+                        onTap: () => context.push('/delete-account'),
+                      ),
+                    ],
+                  ),
+
                   SizedBox(height: 24),
                   Center(
                     child: Text(
@@ -225,6 +226,7 @@ class _ProfileExpandableCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.children,
+    this.danger = false,
   });
 
   final IconData icon;
@@ -232,39 +234,38 @@ class _ProfileExpandableCard extends StatelessWidget {
   final String subtitle;
   final List<Widget> children;
 
+  /// Error-colored accent for destructive blocks (Danger zone).
+  final bool danger;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tint = danger ? scheme.error : scheme.primary;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Theme(
-        data: Theme.of(context).copyWith(
-          dividerColor: Colors.transparent,
-        ),
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           leading: Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.10),
+              color: tint.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: scheme.primary, size: 22),
+            child: Icon(icon, color: tint, size: 22),
           ),
           title: Text(
             title,
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
+              color: danger ? tint : scheme.onSurface,
             ),
           ),
           subtitle: Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 12,
-              color: scheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           tilePadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           childrenPadding: EdgeInsets.zero,

@@ -14,6 +14,7 @@ import 'package:myapp/features/home/explore_hub.dart';
 import 'package:myapp/features/messages/messages_tab.dart';
 import 'package:myapp/features/notifications/models/app_notification.dart';
 import 'package:myapp/features/notifications/providers/notification_center_providers.dart';
+import 'package:myapp/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:myapp/features/notifications/presentation/widgets/push_permission_banner.dart';
 import 'package:myapp/features/notifications/services/token_registration_service.dart';
 import 'package:myapp/features/payments/data/download_store.dart';
@@ -25,6 +26,7 @@ import 'package:myapp/features/request/models/project_request.dart';
 import 'package:myapp/features/request/presentation/widgets/project_request_form.dart';
 import 'package:myapp/features/request/providers/request_providers.dart';
 import 'package:myapp/features/request/request_hub.dart';
+import 'package:myapp/shared/widgets/hub_tab_bar.dart';
 
 import 'helpers/responsive_matrix.dart';
 
@@ -62,13 +64,16 @@ List<Override> commonOverrides({required bool isOwner}) {
   final appUser = AppUser(
     uid: uid,
     email: isOwner ? 'owner@example.com' : 'student@example.com',
-    displayName: isOwner ? 'Owner' : 'Aaravnadhathreya Sharma Kumaravishwanathan',
+    displayName: isOwner
+        ? 'Owner'
+        : 'Aaravnadhathreya Sharma Kumaravishwanathan',
   );
 
   final mockProjects = <Project>[
     Project(
       id: 'p1',
-      title: 'Enterprise Decentralized Blockchain Supply Chain Tracking and Smart Contract Verification Platform',
+      title:
+          'Enterprise Decentralized Blockchain Supply Chain Tracking and Smart Contract Verification Platform',
       shortDescription: 'Scalable e-commerce backend and frontend.',
       description: 'Detailed description of project one.',
       category: 'Web',
@@ -97,10 +102,12 @@ List<Override> commonOverrides({required bool isOwner}) {
       id: 'req-1',
       uid: 'student-uid',
       studentName: 'Aaravnadhathreya Sharma Kumaravishwanathan',
-      college: 'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
+      college:
+          'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
       department: 'CSE',
       email: 'student@example.com',
-      title: 'Enterprise Decentralized Blockchain Supply Chain Tracking and Smart Contract Verification Platform',
+      title:
+          'Enterprise Decentralized Blockchain Supply Chain Tracking and Smart Contract Verification Platform',
       description: 'Requesting a blood donation matching platform.',
       finalSubmissionDate: Timestamp.now(),
       status: 'New',
@@ -114,9 +121,11 @@ List<Override> commonOverrides({required bool isOwner}) {
       id: 'student-uid',
       studentUid: 'student-uid',
       studentName: 'Aaravnadhathreya Sharma Kumaravishwanathan',
-      college: 'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
+      college:
+          'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
       department: 'CSE',
-      lastMessageText: 'Hello owner, I am extremely interested in discussing the deployment and custom architecture integration of this system.',
+      lastMessageText:
+          'Hello owner, I am extremely interested in discussing the deployment and custom architecture integration of this system.',
       lastMessageAt: DateTime.now(),
       unreadForOwner: 1,
     ),
@@ -126,7 +135,8 @@ List<Override> commonOverrides({required bool isOwner}) {
     AppNotification(
       id: 'notif-1',
       type: AppNotificationType.message,
-      title: 'Important Update Regarding Your Project Request and Milestone Submissions',
+      title:
+          'Important Update Regarding Your Project Request and Milestone Submissions',
       body: 'Aaravnadhathreya sent a message about your project.',
       data: {},
       read: false,
@@ -145,7 +155,8 @@ List<Override> commonOverrides({required bool isOwner}) {
       (ref) => Stream.value(
         UserProfile(
           name: appUser.displayName ?? 'Student',
-          college: 'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
+          college:
+              'Shri Govindram Seksaria Institute of Technology and Science, Department of Computer Science and Engineering',
           department: 'CSE',
           email: appUser.email,
           photoUrl: null,
@@ -164,32 +175,22 @@ List<Override> commonOverrides({required bool isOwner}) {
     filteredProjectsProvider.overrideWith(
       (ref) => AsyncValue<List<Project>>.data(mockProjects),
     ),
-    publishedProjectsProvider.overrideWith(
-      (ref) => Stream.value(mockProjects),
-    ),
-    ownerProjectsProvider.overrideWith(
-      (ref) => Stream.value(mockProjects),
-    ),
+    publishedProjectsProvider.overrideWith((ref) => Stream.value(mockProjects)),
+    ownerProjectsProvider.overrideWith((ref) => Stream.value(mockProjects)),
     savedProjectIdsProvider.overrideWith((ref) => Stream.value({'p1'})),
     savedProjectsProvider.overrideWith((ref) async => [mockProjects.first]),
     myPurchasesProvider.overrideWith((ref) async => <PurchasedProject>[]),
     downloadUserIdProvider.overrideWithValue(uid),
     downloadStoreProvider.overrideWithValue(_FakeDownloadStore()),
     projectFileExistsProvider.overrideWithValue((_) async => false),
-    myRequestsStreamProvider.overrideWith(
-      (ref) => Stream.value(mockRequests),
-    ),
-    ownerRequestsProvider.overrideWith(
-      (ref) => Stream.value(mockRequests),
-    ),
+    myRequestsStreamProvider.overrideWith((ref) => Stream.value(mockRequests)),
+    ownerRequestsProvider.overrideWith((ref) => Stream.value(mockRequests)),
     visibleOwnerRequestsProvider.overrideWithValue(mockRequests),
     requestFilterProvider.overrideWith((ref) => null),
     requestSearchProvider.overrideWith((ref) => ''),
     requestSortByDeadlineProvider.overrideWith((ref) => false),
     requestStatusCountsProvider.overrideWithValue({'New': 1}),
-    ownerInboxProvider.overrideWith(
-      (ref) => Stream.value(mockChats),
-    ),
+    ownerInboxProvider.overrideWith((ref) => Stream.value(mockChats)),
     myChatProvider.overrideWith((ref) => Stream.value(mockChats.first)),
     pushRegistrationServiceProvider.overrideWithValue(
       _NoopPushRegistrationService(),
@@ -266,7 +267,9 @@ void main() {
       );
     });
 
-    testWidgets('Prove expectNoOverflow catches intentional overflow', (tester) async {
+    testWidgets('Prove expectNoOverflow catches intentional overflow', (
+      tester,
+    ) async {
       await pumpResponsive(
         tester,
         child: const Scaffold(
@@ -289,6 +292,81 @@ void main() {
         isOwner: false,
         includeLandscape: true,
       );
+    });
+
+    testWidgets('ExploreHub header visible at 360dp and 1.5x text', (
+      tester,
+    ) async {
+      // Phase 3 proof: the Explore header (title, bell, and all three hub
+      // segments) must render on a 360dp phone at 1.5x text scale. The old bug
+      // was a blank ~110px header caused by Expanded inside a horizontal
+      // scroll view.
+      //
+      // Flutter's test font (Ahem) makes every glyph a square, so the three
+      // labels are far wider here than with the real font; the spec says the
+      // tab bar may scroll when they do not fit, so this test proves the
+      // segments are rendered (not collapsed) and that the last one can be
+      // scrolled into view.
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        await pumpResponsive(
+          tester,
+          child: const ExploreHub(),
+          logicalSize: const Size(360, 640),
+          textScale: 1.5,
+          brightness: brightness,
+          overrides: commonOverrides(isOwner: false),
+        );
+        expectNoOverflow(tester);
+
+        final viewport = Offset.zero & const Size(360, 640);
+
+        final titleRect = tester.getRect(find.text('Explore'));
+        debugPrint('[$brightness] Explore rect=$titleRect');
+        expect(titleRect.height, greaterThan(0));
+        expect(titleRect.top, lessThan(viewport.height));
+
+        final bellRect = tester.getRect(find.byType(NotificationBell));
+        debugPrint('[$brightness] bell rect=$bellRect');
+        expect(bellRect.height, greaterThan(0));
+        expect(bellRect.right, lessThanOrEqualTo(viewport.width + 0.5));
+
+        final tabBar = find.byType(HubTabBar);
+        final tabBarRect = tester.getRect(tabBar);
+        debugPrint('[$brightness] HubTabBar rect=$tabBarRect');
+        expect(tabBarRect.height, HubTabBar.height);
+        expect(tabBarRect.top, greaterThan(titleRect.bottom));
+        expect(tabBarRect.bottom, lessThan(viewport.height));
+
+        for (final label in ['All Projects', 'Saved', 'Purchased']) {
+          final finder = find.text(label);
+          expect(finder, findsOneWidget, reason: '$label should exist');
+          final rect = tester.getRect(finder);
+          debugPrint('[$brightness] $label rect=$rect');
+          expect(
+            rect.height,
+            greaterThan(0),
+            reason: '$label should have a real height, not a collapsed header',
+          );
+        }
+
+        // If the segments do not fit, the bar is a horizontal scroll and the
+        // last segment must become reachable.
+        final scroller = find.descendant(
+          of: tabBar,
+          matching: find.byType(SingleChildScrollView),
+        );
+        if (scroller.evaluate().isNotEmpty) {
+          await tester.drag(scroller, const Offset(-500, 0));
+          await tester.pumpAndSettle();
+          final purchasedRect = tester.getRect(find.text('Purchased'));
+          debugPrint('[$brightness] Purchased after scroll=$purchasedRect');
+          expect(
+            purchasedRect.left,
+            lessThan(viewport.width),
+            reason: 'Purchased should scroll into view',
+          );
+        }
+      }
     });
 
     testWidgets('RequestHub student', (tester) async {
@@ -333,7 +411,9 @@ void main() {
       await _pumpAll(tester, const ProfileTab(), isOwner: false);
     });
 
-    testWidgets('ProfileTab comprehensive collapsed and expanded test', (tester) async {
+    testWidgets('ProfileTab comprehensive collapsed and expanded test', (
+      tester,
+    ) async {
       for (final size in [const Size(320, 568), const Size(360, 800)]) {
         for (final scale in [1.0, 1.3, 2.0]) {
           for (final brightness in [Brightness.light, Brightness.dark]) {
@@ -358,14 +438,24 @@ void main() {
       }
 
       // Test Activity expansion
-      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await pumpResponsive(
+        tester,
+        child: const ProfileTab(),
+        logicalSize: const Size(360, 800),
+        overrides: commonOverrides(isOwner: false),
+      );
       await tester.tap(find.text('Activity'));
       await tester.pumpAndSettle();
       expect(find.text('My Requests'), findsOneWidget);
       expectNoOverflow(tester);
 
       // Test Settings expansion
-      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await pumpResponsive(
+        tester,
+        child: const ProfileTab(),
+        logicalSize: const Size(360, 800),
+        overrides: commonOverrides(isOwner: false),
+      );
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, -100));
@@ -374,7 +464,12 @@ void main() {
       expectNoOverflow(tester);
 
       // Test More expansion
-      await pumpResponsive(tester, child: const ProfileTab(), logicalSize: const Size(360, 800), overrides: commonOverrides(isOwner: false));
+      await pumpResponsive(
+        tester,
+        child: const ProfileTab(),
+        logicalSize: const Size(360, 800),
+        overrides: commonOverrides(isOwner: false),
+      );
       await tester.drag(find.byType(ListView), const Offset(0, -300));
       await tester.pumpAndSettle();
       await tester.tap(find.text('More'));
@@ -401,7 +496,9 @@ void main() {
       }
     });
 
-    testWidgets('PushPermissionBanner responsive and dismissible', (tester) async {
+    testWidgets('PushPermissionBanner responsive and dismissible', (
+      tester,
+    ) async {
       for (final size in [const Size(320, 568), const Size(360, 800)]) {
         for (final scale in [1.0, 1.3, 2.0]) {
           for (final brightness in [Brightness.light, Brightness.dark]) {
@@ -426,43 +523,54 @@ void main() {
       }
     });
 
-    testWidgets('ProjectRequestForm prefills and does not overwrite typed text', (tester) async {
-      await pumpResponsive(
-        tester,
-        child: Scaffold(body: ProjectRequestForm(embedded: true)),
-        logicalSize: const Size(360, 800),
-        overrides: commonOverrides(isOwner: false),
-      );
+    testWidgets(
+      'ProjectRequestForm prefills and does not overwrite typed text',
+      (tester) async {
+        await pumpResponsive(
+          tester,
+          child: Scaffold(body: ProjectRequestForm(embedded: true)),
+          logicalSize: const Size(360, 800),
+          overrides: commonOverrides(isOwner: false),
+        );
 
-      expect(find.byType(TextFormField), findsWidgets);
+        expect(find.byType(TextFormField), findsWidgets);
 
-      await tester.enterText(find.byType(TextFormField).first, 'Custom Typed Name');
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Custom Typed Name',
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Custom Typed Name'), findsOneWidget);
-    });
+        expect(find.text('Custom Typed Name'), findsOneWidget);
+      },
+    );
 
-    testWidgets('ProjectRequestForm prefills when profile is already loaded at build time', (tester) async {
-      final preloadedProfile = UserProfile(
-        name: 'Preloaded Student Name',
-        college: 'Preloaded College',
-        department: 'CSE',
-        email: 'student@example.com',
-        photoUrl: null,
-      );
+    testWidgets(
+      'ProjectRequestForm prefills when profile is already loaded at build time',
+      (tester) async {
+        final preloadedProfile = UserProfile(
+          name: 'Preloaded Student Name',
+          college: 'Preloaded College',
+          department: 'CSE',
+          email: 'student@example.com',
+          photoUrl: null,
+        );
 
-      await pumpResponsive(
-        tester,
-        child: Scaffold(body: ProjectRequestForm(embedded: true)),
-        logicalSize: const Size(360, 800),
-        overrides: [
-          ...commonOverrides(isOwner: false),
-          userProfileProvider.overrideWith((ref) => Stream.value(preloadedProfile)),
-        ],
-      );
+        await pumpResponsive(
+          tester,
+          child: Scaffold(body: ProjectRequestForm(embedded: true)),
+          logicalSize: const Size(360, 800),
+          overrides: [
+            ...commonOverrides(isOwner: false),
+            userProfileProvider.overrideWith(
+              (ref) => Stream.value(preloadedProfile),
+            ),
+          ],
+        );
 
-      expect(find.text('Preloaded Student Name'), findsOneWidget);
-      expect(find.text('Preloaded College'), findsOneWidget);
-    });
+        expect(find.text('Preloaded Student Name'), findsOneWidget);
+        expect(find.text('Preloaded College'), findsOneWidget);
+      },
+    );
   });
 }
