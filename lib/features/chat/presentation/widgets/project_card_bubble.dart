@@ -68,7 +68,9 @@ class ProjectCardBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        // The card is a light "paper" surface in both themes,
+                        // so its text is fixed dark for >=4.5:1 contrast.
+                        color: const Color(0xFF111827),
                       ),
                     ),
                     SizedBox(height: 4),
@@ -77,9 +79,7 @@ class ProjectCardBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: onLightBackground
-                            ? Theme.of(context).colorScheme.primary
-                            : const Color(0xFF312E81),
+                        color: const Color(0xFF4338CA),
                       ),
                     ),
                     SizedBox(height: 4),
@@ -90,18 +90,14 @@ class ProjectCardBubble extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: onLightBackground
-                                ? Theme.of(context).colorScheme.primary
-                                : Color(0xFFC7D2FE),
+                            color: const Color(0xFF4338CA),
                           ),
                         ),
                         SizedBox(width: 2),
                         Icon(
                           Icons.arrow_forward,
                           size: 12,
-                          color: onLightBackground
-                              ? Theme.of(context).colorScheme.primary
-                              : Color(0xFFC7D2FE),
+                          color: const Color(0xFF4338CA),
                         ),
                       ],
                     ),

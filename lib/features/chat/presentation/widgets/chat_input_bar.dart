@@ -139,7 +139,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -198,21 +200,23 @@ class _ChatInputBarState extends State<ChatInputBar> {
         decoration: InputDecoration(
           hintText: 'Type your message...',
           counterText: '',
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
+          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide(color: Color(0xFFE5E3F0)),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 1.5,
+            ),
           ),
         ),
       ),
@@ -222,7 +226,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
   /// Send button while there is text, microphone button while there is none.
   Widget _buildAction(bool enabled) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final buttonColor = isDark ? const Color(0xFF4338CA) : Theme.of(context).colorScheme.primary;
+    final buttonColor = isDark
+        ? const Color(0xFF4338CA)
+        : Theme.of(context).colorScheme.primary;
 
     if (widget.isRecording) {
       return Row(
@@ -352,7 +358,8 @@ class _CircleButton extends StatelessWidget {
   final Color color;
 
   /// Used when [onPressed] is null. Matches the send button's disabled look.
-  static const Color _disabledColor = Color(0xFFE5E3F0);
+  Color _disabledColor(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerHigh;
 
   final VoidCallback? onPressed;
 
@@ -374,8 +381,10 @@ class _CircleButton extends StatelessWidget {
         child: IconButton.filled(
           onPressed: onPressed,
           style: IconButton.styleFrom(
-            backgroundColor: isDisabled ? _disabledColor : color,
-            foregroundColor: isDisabled ? Colors.white70 : Colors.white,
+            backgroundColor: isDisabled ? _disabledColor(context) : color,
+            foregroundColor: isDisabled
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Colors.white,
             shape: CircleBorder(),
           ),
           icon: Icon(icon, size: 22),
@@ -397,9 +406,9 @@ class _RecordingField extends StatelessWidget {
       height: 48,
       padding: EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Color(0xFFF3F1FA),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Color(0xFFE5E3F0)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         children: [
@@ -417,7 +426,10 @@ class _RecordingField extends StatelessWidget {
           Expanded(
             child: Text(
               'Recording...',
-              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -474,11 +486,7 @@ class _MicBlockedStrip extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Icon(
-            Icons.mic_off_outlined,
-            size: 16,
-            color: Color(0xFFB26A00),
-          ),
+          Icon(Icons.mic_off_outlined, size: 16, color: Color(0xFFB26A00)),
           SizedBox(width: 8),
           Expanded(
             child: Text(

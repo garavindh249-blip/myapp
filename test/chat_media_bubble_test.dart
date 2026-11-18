@@ -13,6 +13,7 @@ import 'package:myapp/features/chat/presentation/widgets/voice_message_bubble.da
 Widget _inBubble({required bool isMine, required Widget child}) {
   const radius = Radius.circular(18);
   return MaterialApp(
+    theme: AppTheme.light,
     home: Scaffold(
       body: Container(
         color: AppTheme.background,

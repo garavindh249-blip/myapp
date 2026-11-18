@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../models/chat_message.dart';
 
 /// Delivery state of one of MY messages.
 ///
 /// `sending` -> clock, `failed` -> warning + retry,
 /// stored -> single tick, `readByOther` -> double tick.
+///
+/// The icon is rendered BELOW the bubble on the chat background, not inside
+/// the sent bubble, so its colours come from the theme instead of fixed
+/// white/light-green values that disappeared in light mode.
 class MessageStatusIcon extends StatelessWidget {
   final ChatMessage message;
   final VoidCallback? onRetry;
@@ -14,10 +19,11 @@ class MessageStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (message.pending == PendingState.failed) {
       return _action(
         icon: Icons.error_outline,
-        color: Color(0xFFE5484D),
+        color: scheme.error,
         tooltip: 'Not sent. Tap to retry.',
         onTap: onRetry,
       );
@@ -25,14 +31,16 @@ class MessageStatusIcon extends StatelessWidget {
     if (message.pending == PendingState.sending) {
       return _action(
         icon: Icons.schedule,
-        color: Colors.white70,
+        color: scheme.onSurfaceVariant,
         tooltip: 'Sending',
         onTap: null,
       );
     }
     return _action(
       icon: message.readByOther ? Icons.done_all : Icons.done,
-      color: message.readByOther ? Color(0xFFB9F6CA) : Colors.white70,
+      color: message.readByOther
+          ? AppTheme.successOf(context)
+          : scheme.onSurfaceVariant,
       tooltip: message.readByOther ? 'Seen' : 'Sent',
       onTap: null,
     );

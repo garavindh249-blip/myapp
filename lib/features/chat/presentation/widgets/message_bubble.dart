@@ -134,10 +134,7 @@ class MessageBubble extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (quote != null) ...[
-                            quote,
-                            SizedBox(height: 6),
-                          ],
+                          if (quote != null) ...[quote, SizedBox(height: 6)],
                           Text(
                             message.text,
                             style: TextStyle(
@@ -349,19 +346,22 @@ class _Bubble extends StatelessWidget {
     );
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sentColor = isDark ? const Color(0xFF4338CA) : Theme.of(context).colorScheme.primary;
+    final sentColor = isDark
+        ? const Color(0xFF4338CA)
+        : Theme.of(context).colorScheme.primary;
     final receivedColor = Theme.of(context).colorScheme.surfaceContainerHigh;
 
     return Container(
-      padding:
-          padding ?? EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: padding ?? EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: isMine ? sentColor : receivedColor,
         borderRadius: shape,
-        border: isMine ? null : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        border: isMine
+            ? null
+            : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.05),
             blurRadius: 6,
             offset: Offset(0, 2),
           ),
@@ -389,7 +389,9 @@ class _Meta extends StatelessWidget {
           ChatTime.clock(message.createdAt.toLocal()),
           style: TextStyle(
             fontSize: 12,
-            color: isMine ? Colors.white70 : Theme.of(context).colorScheme.onSurfaceVariant,
+            // The timestamp sits below the bubble on the chat background, so
+            // it uses the theme's muted text in both modes.
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         if (isMine) ...[

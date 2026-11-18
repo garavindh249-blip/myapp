@@ -21,12 +21,11 @@ class RequestCardBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = onLightBackground
-        ? Theme.of(context).colorScheme.onSurfaceVariant
-        : Color(0xFFE0E7FF);
-    final accent = onLightBackground
-        ? Theme.of(context).colorScheme.primary
-        : Color(0xFFC7D2FE);
+    // The card is a light "paper" surface in both themes, so its text uses
+    // fixed dark tones for >=4.5:1 contrast instead of theme colors that flip
+    // to near-white in dark mode.
+    const muted = Color(0xFF4B5563);
+    const accent = Color(0xFF4338CA);
 
     return SizedBox(
       width: 260,
@@ -63,7 +62,7 @@ class RequestCardBubble extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurface,
+                color: const Color(0xFF111827),
               ),
             ),
             if (request.college.isNotEmpty) ...[
