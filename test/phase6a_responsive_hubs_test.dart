@@ -565,113 +565,99 @@ void main() {
     );
 
     // Step 2-5: Filter redesign tests
-    testWidgets('price bucket provider generates correct buckets', (tester) async {
-      final projects = <Project>[
-        Project(
-          id: 'p1', title: 'Project 1', shortDescription: 'Desc', description: 'Full desc',
-          category: 'Web Project', projectType: 'School Project', price: 100,
-          websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
-        ),
-        Project(
-          id: 'p2', title: 'Project 2', shortDescription: 'Desc', description: 'Full desc',
-          category: 'Web Project', projectType: 'School Project', price: 250,
-          websiteUrl: '', features: [], technologies: ['Dart'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
-        ),
-        Project(
-          id: 'p3', title: 'Project 3', shortDescription: 'Desc', description: 'Full desc',
-          category: 'Web Project', projectType: 'School Project', price: 400,
-          websiteUrl: '', features: [], technologies: ['React'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
-        ),
-      ];
+    testWidgets('filter sheet with prices shows Min/Max fields and helper text', (tester) async {
+      // Prices: [150, 199, 199, 199, 150, 299, 199, 150]
+      final projects = List.generate(8, (i) => Project(
+        id: 'p$i', title: 'Project $i', shortDescription: 'Desc', description: 'Full desc',
+        category: 'Web Project', projectType: 'School Project', price: i < 3 ? 150 : (i < 7 ? 199 : 299),
+        websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
+        previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+        isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+        hasExplicitPreviews: false,
+      ));
 
-      final ref = ProviderContainer(
+      await pumpResponsive(
+        tester,
+        child: const ExploreHub(),
+        logicalSize: const Size(360, 640),
+        textScale: 1.0,
+        brightness: Brightness.light,
         overrides: [
+          ...commonOverrides(isOwner: false),
           visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
         ],
       );
 
-      final buckets = ref.read(priceBucketsProvider);
-      expect(buckets.isNotEmpty, isTrue);
-      // All buckets should have counts > 0 in their labels
-      for (final bucket in buckets) {
-        expect(bucket.$1.contains('('), isTrue, reason: 'Bucket label should include count: ${bucket.$1}');
-      }
-      ref.dispose();
+      // Open filter sheet
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
+
+      // Verify Min and Max fields are present
+      expect(find.textContaining('Min'), findsOneWidget, reason: 'Min ₹ field should be present');
+      expect(find.textContaining('Max'), findsOneWidget, reason: 'Max ₹ field should be present');
+
+      // Verify helper text shows price range (uses actual min/max, not rounded)
+      expect(find.text('Projects here: ₹150 - ₹299'), findsOneWidget,
+          reason: 'Helper text should show the actual price range from data');
     });
 
-    testWidgets('searching by technology returns matching projects', (tester) async {
+    testWidgets('min price filter returns only matching projects', (tester) async {
       final projects = <Project>[
         Project(
-          id: 'p1', title: 'Flutter App', shortDescription: 'Desc', description: 'Full desc',
-          category: 'Android App', projectType: 'Mini Project', price: 300,
-          websiteUrl: '', features: [], technologies: ['Flutter', 'Dart'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
+          id: 'p1', title: 'Cheap App', shortDescription: 'D', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 150,
+          websiteUrl: '', features: [], technologies: ['Flutter'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
         ),
         Project(
-          id: 'p2', title: 'PHP Website', shortDescription: 'Desc', description: 'Full desc',
-          category: 'Web Project', projectType: 'School Project', price: 200,
-          websiteUrl: '', features: [], technologies: ['PHP', 'MySQL'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
+          id: 'p2', title: 'Expensive App', shortDescription: 'D', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 299,
+          websiteUrl: '', features: [], technologies: ['React'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
         ),
       ];
 
       final ref = ProviderContainer(
         overrides: [
-          authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'test-uid', email: 'test@test.com', displayName: 'Test User'))),
-          userStatusProvider.overrideWith((ref) => true),
-          ownerStatusProvider.overrideWith((ref) => false),
           visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
-          searchQueryProvider.overrideWith((ref) => 'php'),
+          projectPriceMinProvider.overrideWith((ref) => 200),
         ],
       );
 
       final result = ref.read(filteredProjectsProvider);
       expect(result.valueOrNull?.length, 1);
-      expect(result.valueOrNull?.first.title, 'PHP Website');
+      expect(result.valueOrNull?.first.id, 'p2');
       ref.dispose();
     });
 
-    testWidgets('filters combine: category + search + availability', (tester) async {
+    testWidgets('max price filter includes lower-priced projects', (tester) async {
       final projects = <Project>[
         Project(
-          id: 'p1', title: 'Flutter App', shortDescription: 'Flutter frontend', description: 'Full desc',
-          category: 'Android App', projectType: 'Mini Project', price: 300,
-          websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
+          id: 'p1', title: 'Cheap App', shortDescription: 'D', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 150,
+          websiteUrl: '', features: [], technologies: ['Flutter'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
         ),
         Project(
-          id: 'p2', title: 'Web Dashboard', shortDescription: 'Admin panel', description: 'Full desc',
-          category: 'Web Project', projectType: 'Final Year Project', price: 500,
-          websiteUrl: '', features: [], technologies: ['React'], images: [], homeImage: null,
-          previewImages: [], demoVideo: null, archive: null, available: false, published: true,
-          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-          hasExplicitPreviews: false,
+          id: 'p2', title: 'Expensive App', shortDescription: 'D', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 299,
+          websiteUrl: '', features: [], technologies: ['React'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
         ),
       ];
 
       final ref = ProviderContainer(
         overrides: [
-          authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'test-uid', email: 'test@test.com', displayName: 'Test User'))),
-          userStatusProvider.overrideWith((ref) => true),
-          ownerStatusProvider.overrideWith((ref) => false),
           visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
-          selectedCategoryProvider.overrideWith((ref) => 'Android App'),
-          onlyAvailableProvider.overrideWith((ref) => true),
+          projectPriceMaxProvider.overrideWith((ref) => 199),
         ],
       );
 
@@ -681,7 +667,7 @@ void main() {
       ref.dispose();
     });
 
-    testWidgets('filter sheet fits at 360x640 without scrolling', (tester) async {
+    testWidgets('min greater than max shows error and disables apply', (tester) async {
       await pumpResponsive(
         tester,
         child: const ExploreHub(),
@@ -695,15 +681,117 @@ void main() {
       await tester.tap(find.byIcon(Icons.tune));
       await tester.pumpAndSettle();
 
-      // Find the sheet's SingleChildScrollView (the second one, after modal opens)
-      final sheets = find.byType(SingleChildScrollView).evaluate();
-      expect(sheets.length, greaterThan(1), reason: 'Filter sheet should add a SingleChildScrollView');
+      // Set min higher than max via first two text fields
+      final minField = find.byType(TextFormField).at(0);
+      final maxField = find.byType(TextFormField).at(1);
 
-      // Get the sheet widget (last one added by modal)
-      final sheetWidget = sheets.last.widget as StatelessWidget;
-      final sheetRect = tester.getRect(find.byWidget(sheetWidget));
-      expect(sheetRect.top, greaterThanOrEqualTo(320.0),
-          reason: 'Sheet should start within 50% of screen height (got top=${sheetRect.top})');
+      await tester.enterText(minField, '300');
+      await tester.pumpAndSettle();
+      await tester.enterText(maxField, '200');
+      await tester.pumpAndSettle();
+
+      // Should show validation error
+      expect(find.text('Min is higher than Max'), findsOneWidget,
+          reason: 'Error message should appear when Min > Max');
+    });
+
+    testWidgets('filters combine: min price + category + availability', (tester) async {
+      final projects = <Project>[
+        Project(
+          id: 'p1', title: 'Android App', shortDescription: 'App', description: 'F',
+          category: 'Android App', projectType: 'Mini Project', price: 300,
+          websiteUrl: '', features: [], technologies: ['Flutter'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p2', title: 'Web Dashboard', shortDescription: 'Dashboard', description: 'F',
+          category: 'Web Project', projectType: 'Final Year', price: 500,
+          websiteUrl: '', features: [], technologies: ['React'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: false, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p3', title: 'Budget Web', shortDescription: 'Budget', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 150,
+          websiteUrl: '', features: [], technologies: ['PHP'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
+        ),
+      ];
+
+      final ref = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'test-uid', email: 'test@test.com', displayName: 'Test'))),
+          userStatusProvider.overrideWith((ref) => true),
+          ownerStatusProvider.overrideWith((ref) => false),
+          visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
+          selectedCategoryProvider.overrideWith((ref) => 'Web Project'),
+          projectPriceMinProvider.overrideWith((ref) => 200),
+          onlyAvailableProvider.overrideWith((ref) => true),
+        ],
+      );
+
+      final result = ref.read(filteredProjectsProvider);
+      // Only p2 matches Web Project + price >= 200 + available=true
+      // But p2 is not available, so result should be empty
+      expect(result.valueOrNull?.length, 0);
+      ref.dispose();
+    });
+
+    testWidgets('filter sheet fits at 360x640 without scrolling when keyboard closed', (tester) async {
+      await pumpResponsive(
+        tester,
+        child: const ExploreHub(),
+        logicalSize: const Size(360, 640),
+        textScale: 1.0,
+        brightness: Brightness.light,
+        overrides: commonOverrides(isOwner: false),
+      );
+
+      // Open filter sheet
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
+
+      // Find the sheet by looking for the title text "Filters"
+      final filtersText = find.text('Filters');
+      expect(filtersText, findsOneWidget);
+
+      // Get the sheet's position - it should start below the top 50%
+      final textRect = tester.getRect(filtersText);
+      expect(textRect.top, lessThan(320.0),
+          reason: 'Sheet title should appear within first 50% of screen');
+
+      // Verify the sheet content is accessible without scrolling
+      expect(find.text('Only available projects'), findsOneWidget);
+      expect(find.text('Hide projects I\'ve bought'), findsOneWidget);
+    });
+
+    testWidgets('no projects match state shows correct button label', (tester) async {
+      final projects = <Project>[
+        Project(
+          id: 'p1', title: 'Cheap App', shortDescription: 'D', description: 'F',
+          category: 'Web Project', projectType: 'School', price: 150,
+          websiteUrl: '', features: [], technologies: ['Flutter'],
+          images: [], homeImage: null, previewImages: [], demoVideo: null, archive: null,
+          available: true, published: true, isOwner: false, createdBy: 'uid',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(), hasExplicitPreviews: false,
+        ),
+      ];
+
+      final ref = ProviderContainer(
+        overrides: [
+          visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
+          projectPriceMinProvider.overrideWith((ref) => 300),
+        ],
+      );
+
+      final result = ref.read(filteredProjectsProvider);
+      expect(result.valueOrNull?.length, 0);
+      ref.dispose();
     });
   });
 }

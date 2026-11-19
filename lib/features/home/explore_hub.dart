@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +11,7 @@ import '../collection/presentation/widgets/collection_cat_chips.dart';
 import '../collection/presentation/widgets/owner_upload_button.dart';
 import '../collection/providers/collection_providers.dart';
 import '../notifications/presentation/widgets/notification_bell.dart';
+import '../payments/providers/purchases_providers.dart';
 
 /// Tab 1: Explore.
 class ExploreHub extends ConsumerStatefulWidget {
@@ -19,6 +23,8 @@ class ExploreHub extends ConsumerStatefulWidget {
 
 class _ExploreHubState extends ConsumerState<ExploreHub> {
   final _searchController = TextEditingController();
+  // Debounce timer for live preview count
+  Timer? _previewDebounce;
 
   @override
   void initState() {
@@ -28,6 +34,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
 
   @override
   void dispose() {
+    _previewDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -39,8 +46,9 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   int _getActiveFilterCount() {
     int count = 0;
     if (ref.read(selectedCategoryProvider) != null) count++;
-    if (ref.read(projectPriceRangeProvider) != null) count++;
+    if (ref.read(projectPriceMinProvider) != null || ref.read(projectPriceMaxProvider) != null) count++;
     if (ref.read(onlyAvailableProvider)) count++;
+    if (ref.read(hideBoughtProjectsProvider)) count++;
     return count;
   }
 
@@ -110,6 +118,8 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     final category = ref.watch(selectedCategoryProvider);
     final searchQuery = ref.watch(searchQueryProvider);
     final sortOption = ref.watch(projectSortOptionProvider);
+    final priceMin = ref.watch(projectPriceMinProvider);
+    final priceMax = ref.watch(projectPriceMaxProvider);
 
     final projectCount = filteredAsync.valueOrNull?.length ?? 0;
 
@@ -146,7 +156,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'Search projects...',
+                      hintText: 'Search projects or tech (PHP, React)...',
                       prefixIcon: Icon(Icons.search_rounded, color: scheme.primary),
                       suffixIcon: searchQuery.isNotEmpty
                           ? IconButton(
@@ -158,7 +168,9 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
                             )
                           : null,
                       isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
+                    maxLines: 1,
                     onChanged: (value) =>
                         ref.read(searchQueryProvider.notifier).state = value.trim(),
                   ),
@@ -224,6 +236,11 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
                     ),
                   ),
                   const Spacer(),
+                  // Active price filter chip
+                  if (priceMin != null || priceMax != null) ...[
+                    _PriceFilterChip(priceMin: priceMin, priceMax: priceMax, scheme: scheme),
+                    const SizedBox(width: 4),
+                  ],
                   // Sort control on the right side
                   InkWell(
                     onTap: () => _showSortMenu(context, scheme),
@@ -251,8 +268,10 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
                       _searchController.clear();
                       ref.read(searchQueryProvider.notifier).state = '';
                       ref.read(selectedCategoryProvider.notifier).state = null;
-                      ref.read(projectPriceRangeProvider.notifier).state = null;
+                      ref.read(projectPriceMinProvider.notifier).state = null;
+                      ref.read(projectPriceMaxProvider.notifier).state = null;
                       ref.read(onlyAvailableProvider.notifier).state = false;
+                      ref.read(hideBoughtProjectsProvider.notifier).state = false;
                       ref.read(projectSortOptionProvider.notifier).state = ProjectSortOption.newest;
                     },
                     child: const Text('Clear all'),
@@ -270,6 +289,35 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   }
 }
 
+/// Shows an active price filter as a removable chip.
+class _PriceFilterChip extends StatelessWidget {
+  final int? priceMin;
+  final int? priceMax;
+  final ColorScheme scheme;
+
+  const _PriceFilterChip({required this.priceMin, required this.priceMax, required this.scheme});
+
+  String get _label {
+    if (priceMin != null && priceMax != null) return '₹$priceMin - ₹$priceMax';
+    if (priceMin != null) return 'From ₹$priceMin';
+    if (priceMax != null) return 'Up to ₹$priceMax';
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(_label, style: const TextStyle(fontSize: 12)),
+      avatar: const Icon(Icons.close, size: 14),
+      onPressed: () {
+        // Cleared via parent's clear-all handler when clicked
+        debugPrint('Price filter chip tapped');
+      },
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
 class _FilterBottomSheet extends ConsumerStatefulWidget {
   const _FilterBottomSheet();
 
@@ -278,30 +326,69 @@ class _FilterBottomSheet extends ConsumerStatefulWidget {
 }
 
 class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
-  late RangeValues? _priceRange;
+  late int? _priceMin;
+  late int? _priceMax;
   late bool _onlyAvailable;
-  late String? _selectedBucketLabel;
+  late bool _hideBought;
+
+  // Controllers for text input
+  final _minController = TextEditingController();
+  final _maxController = TextEditingController();
+
+  // Debounce timer for live preview
+  Timer? _debounceTimer;
+  int _previewCount = 0;
 
   @override
   void initState() {
     super.initState();
-    final bounds = ref.read(projectPriceBoundsProvider);
-    _priceRange = ref.read(projectPriceRangeProvider) ?? RangeValues(bounds.$1, bounds.$2);
+    _priceMin = ref.read(projectPriceMinProvider);
+    _priceMax = ref.read(projectPriceMaxProvider);
     _onlyAvailable = ref.read(onlyAvailableProvider);
-    _selectedBucketLabel = null;
+    _hideBought = ref.read(hideBoughtProjectsProvider);
+    _minController.text = _priceMin?.toString() ?? '';
+    _minController.addListener(_onPriceChanged);
+    _maxController.text = _priceMax?.toString() ?? '';
+    _maxController.addListener(_onPriceChanged);
+
+    _updatePreviewCount();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final buckets = ref.watch(priceBucketsProvider);
+  void dispose() {
+    _minController.removeListener(_onPriceChanged);
+    _maxController.removeListener(_onPriceChanged);
+    _minController.dispose();
+    _maxController.dispose();
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
 
-    // Compute preview count based on current state
-    final visibleAsync = ref.watch(visibleProjectsProvider);
-    final category = ref.watch(selectedCategoryProvider);
-    final query = ref.watch(searchQueryProvider).trim().toLowerCase();
+  void _onPriceChanged() {
+    // Update state from controllers
+    final newMin = _minController.text.isEmpty ? null : int.tryParse(_minController.text);
+    final newMax = _maxController.text.isEmpty ? null : int.tryParse(_maxController.text);
 
-    int previewCount = visibleAsync.whenData((projects) {
+    setState(() {
+      _priceMin = newMin;
+      _priceMax = newMax;
+    });
+
+    // Debounce the preview count update
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 250), _updatePreviewCount);
+  }
+
+  void _updatePreviewCount() {
+    final visibleAsync = ref.read(visibleProjectsProvider);
+    final category = ref.read(selectedCategoryProvider);
+    final query = ref.read(searchQueryProvider).trim().toLowerCase();
+    final onlyAvailable = _onlyAvailable;
+    final hideBought = _hideBought;
+    final minPrice = _priceMin;
+    final maxPrice = _priceMax;
+
+    final result = visibleAsync.whenData((projects) {
       var r = projects;
       if (category != null) {
         final group = categoryFilterGroups[category] ?? [category];
@@ -315,26 +402,31 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
             p.shortDescription.toLowerCase().contains(query) ||
             p.technologies.any((t) => t.toLowerCase().contains(query))).toList();
       }
-      if (_priceRange != null) {
-        r = r.where((p) => p.price >= _priceRange!.start && p.price <= _priceRange!.end).toList();
+      if (minPrice != null) {
+        r = r.where((p) => p.price >= minPrice).toList();
       }
-      if (_onlyAvailable) {
+      if (maxPrice != null) {
+        r = r.where((p) => p.price <= maxPrice).toList();
+      }
+      if (onlyAvailable) {
         r = r.where((p) => p.available).toList();
+      }
+      if (hideBought) {
+        final purchasedIds = ref.read(myPurchasedProjectIdsProvider);
+        r = r.where((p) => !purchasedIds.contains(p.id)).toList();
       }
       return r.length;
     }).valueOrNull ?? 0;
 
-    // Filter out empty buckets
-    final nonEmptyBuckets = buckets.where((bucket) {
-      final label = bucket.$1;
-      // Label format: "Under ₹X (N)" or "₹X - ₹Y (N)" or "₹X & above (N)"
-      final match = RegExp(r'\((\d+)\)$').firstMatch(label);
-      final count = int.tryParse(match?.group(1) ?? '0') ?? 0;
-      return count > 0;
-    }).toList();
+    setState(() {
+      _previewCount = result;
+    });
+  }
 
-    // Hide price section if fewer than 2 non-empty buckets
-    final showPriceSection = nonEmptyBuckets.length >= 2;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bounds = ref.watch(projectPriceBoundsProvider);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
@@ -360,101 +452,77 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
                 ],
               ),
               const Divider(),
-              const SizedBox(height: 12),
-              // Price section (when shown)
-              if (showPriceSection) ...[
-                Text('Price', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    // Any price chip
-                    InkWell(
-                      onTap: () => setState(() => _selectedBucketLabel = null),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: _selectedBucketLabel == null ? scheme.primary : scheme.outline),
-                          borderRadius: BorderRadius.circular(20),
-                          color: _selectedBucketLabel == null ? scheme.primaryContainer : null,
-                        ),
-                        child: Center(
-                          child: Text(
-                            'Any price',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: _selectedBucketLabel == null ? scheme.onPrimaryContainer : scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Bucket chips
-                    ...nonEmptyBuckets.map((bucket) {
-                      final isSelected = _selectedBucketLabel == bucket.$1;
-                      return InkWell(
-                        onTap: () => setState(() => _selectedBucketLabel = isSelected ? null : bucket.$1),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: isSelected ? scheme.primary : scheme.outline),
-                            borderRadius: BorderRadius.circular(20),
-                            color: isSelected ? scheme.primaryContainer : null,
-                          ),
-                          child: Center(
-                            child: Text(
-                              bucket.$1,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isSelected ? scheme.onPrimaryContainer : scheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-              // Availability section
+              const SizedBox(height: 16),
+
+              // Price section
+              Text('Price', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Only available projects',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        Text(
-                          'Hide unavailable projects',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                    child: TextFormField(
+                      controller: _minController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                      decoration: InputDecoration(
+                        labelText: 'Min ₹',
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     ),
                   ),
-                  Switch(
-                    value: _onlyAvailable,
-                    onChanged: (val) => setState(() => _onlyAvailable = val),
-                    activeColor: scheme.primary,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _maxController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                      decoration: InputDecoration(
+                        labelText: 'Max ₹',
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        errorText: _priceMin != null && _priceMax != null && _priceMin! > _priceMax!
+                            ? 'Min is higher than Max'
+                            : null,
+                      ),
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    ),
                   ),
                 ],
               ),
+              // Helper text
+              if (bounds.$1 < bounds.$2)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Projects here: ₹${bounds.$1.round()} - ₹${bounds.$2.round()}',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              if (_priceMin != null && _priceMax != null && _priceMin! > _priceMax!)
+                const SizedBox(height: 4),
+
+              const SizedBox(height: 16),
+
+              // Availability toggle
+              SwitchListTile(
+                title: const Text('Only available projects'),
+                subtitle: const Text('Hide unavailable projects'),
+                value: _onlyAvailable,
+                onChanged: (val) => setState(() => _onlyAvailable = val),
+                contentPadding: EdgeInsets.zero,
+              ),
+
+              // Hide bought toggle
+              SwitchListTile(
+                title: const Text('Hide projects I\'ve bought'),
+                subtitle: const Text('Exclude purchased projects from results'),
+                value: _hideBought,
+                onChanged: (val) => setState(() => _hideBought = val),
+                contentPadding: EdgeInsets.zero,
+              ),
+
               const SizedBox(height: 24),
+
               // Buttons
               Row(
                 children: [
@@ -464,9 +532,12 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
                       child: OutlinedButton(
                         onPressed: () {
                           setState(() {
-                            _priceRange = null;
-                            _selectedBucketLabel = null;
+                            _priceMin = null;
+                            _priceMax = null;
                             _onlyAvailable = false;
+                            _hideBought = false;
+                            _minController.clear();
+                            _maxController.clear();
                           });
                         },
                         child: const Text('Reset'),
@@ -479,23 +550,17 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
                       height: 48,
                       child: FilledButton(
                         onPressed: () {
-                          // Convert selected bucket label back to price range
-                          if (_selectedBucketLabel != null) {
-                            final bucket = buckets.firstWhere(
-                              (b) => b.$1 == _selectedBucketLabel,
-                              orElse: () => ('', 0.0, 0.0),
-                            );
-                            _priceRange = RangeValues(bucket.$2, bucket.$3 == double.infinity
-                                ? bucket.$2 + 1000
-                                : bucket.$3);
-                          } else {
-                            _priceRange = null;
-                          }
-                          ref.read(projectPriceRangeProvider.notifier).state = _priceRange;
+                          // Apply filters
+                          final minVal = _minController.text.isEmpty ? null : int.tryParse(_minController.text);
+                          final maxVal = _maxController.text.isEmpty ? null : int.tryParse(_maxController.text);
+
+                          ref.read(projectPriceMinProvider.notifier).state = minVal;
+                          ref.read(projectPriceMaxProvider.notifier).state = maxVal;
                           ref.read(onlyAvailableProvider.notifier).state = _onlyAvailable;
+                          ref.read(hideBoughtProjectsProvider.notifier).state = _hideBought;
                           Navigator.of(context).pop();
                         },
-                        child: Text('Show $previewCount projects'),
+                        child: Text(_previewCount == 0 ? 'No projects match' : 'Show $_previewCount projects'),
                       ),
                     ),
                   ),
@@ -509,3 +574,13 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
     );
   }
 }
+
+final myPurchasedProjectIdsProvider = Provider<Set<String>>((ref) {
+  final purchasesAsync = ref.watch(myPurchasesProvider);
+  return purchasesAsync.whenData((purchases) {
+    return purchases.map((p) => p.purchase.projectId).toSet();
+  }).valueOrNull ?? const {};
+});
+
+/// Provider for whether to hide purchased projects in the filter.
+final hideBoughtProjectsProvider = StateProvider<bool>((ref) => false);

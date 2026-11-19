@@ -110,8 +110,13 @@ enum ProjectSortOption { newest, priceLowToHigh, priceHighToLow }
 
 final projectPriceRangeProvider = StateProvider<RangeValues?>((ref) => null);
 final projectSortOptionProvider = StateProvider<ProjectSortOption>((ref) => ProjectSortOption.newest);
+/// Nullable min price filter (null = no lower bound).
+final projectPriceMinProvider = StateProvider<int?>((ref) => null);
+/// Nullable max price filter (null = no upper bound).
+final projectPriceMaxProvider = StateProvider<int?>((ref) => null);
 final onlyAvailableProvider = StateProvider<bool>((ref) => false);
 
+/// Price bounds computed from visible projects for UI helper text.
 final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
   final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? [];
   if (visible.isEmpty) return (0.0, 1000.0);
@@ -125,58 +130,6 @@ final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
     maxP = minP + 500.0;
   }
   return (minP, maxP);
-});
-
-/// Price bucket provider: generates data-driven price buckets from visible projects.
-/// Returns list of (label, min, max) where label includes count when > 0.
-final priceBucketsProvider = Provider<List<(String, double, double)>>((ref) {
-  final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? [];
-  if (visible.isEmpty) return const [];
-
-  final prices = visible.map((p) => p.price.toDouble()).toList()
-    ..sort();
-  final minPrice = prices.first;
-  final maxPrice = prices.last;
-
-  // Round bounds to nearest ₹50
-  int roundTo50(double v) => (v / 50).round() * 50;
-  final roundedMin = roundTo50(minPrice);
-  final roundedMax = roundTo50(maxPrice);
-
-  if (roundedMin == roundedMax) return const [];
-
-  // Create up to 3 buckets
-  final bucketSize = ((roundedMax - roundedMin) / 3).ceil().toDouble();
-  final buckets = <(String, double, double)>[];
-
-  // Bucket 1: Under first threshold
-  final t1 = roundedMin + bucketSize;
-  buckets.add(('Under ₹${t1.round()}', roundedMin.toDouble(), t1));
-
-  // Bucket 2: Middle range (if different enough)
-  if (bucketSize * 2 < roundedMax - roundedMin) {
-    final t2 = roundedMin + bucketSize * 2;
-    buckets.add(('₹${t1.round()} - ₹${t2.round()}', t1, t2));
-  }
-
-  // Bucket 3: And above
-  buckets.add(('₹${roundedMax.round()} & above', roundedMax.toDouble(), double.infinity));
-
-  // Count projects in each bucket and filter empty ones
-  return buckets.where((bucket) {
-    final count = visible.where((p) {
-      final price = p.price.toDouble();
-      return price >= bucket.$2 && (bucket.$3 == double.infinity ? true : price < bucket.$3);
-    }).length;
-    return count > 0;
-  }).map((bucket) {
-    final count = visible.where((p) {
-      final price = p.price.toDouble();
-      return price >= bucket.$2 && (bucket.$3 == double.infinity ? true : price < bucket.$3);
-    }).length;
-    final prefix = bucket.$1;
-    return ('$prefix ($count)', bucket.$2, bucket.$3);
-  }).toList();
 });
 
 final availableTechnologiesProvider = Provider<List<String>>((ref) {
@@ -200,7 +153,8 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
   final visible = ref.watch(visibleProjectsProvider);
   final query = ref.watch(searchQueryProvider).trim().toLowerCase();
   final category = ref.watch(selectedCategoryProvider);
-  final priceRange = ref.watch(projectPriceRangeProvider);
+  final priceMin = ref.watch(projectPriceMinProvider);
+  final priceMax = ref.watch(projectPriceMaxProvider);
   final sortOption = ref.watch(projectSortOptionProvider);
   final onlyAvailable = ref.watch(onlyAvailableProvider);
 
@@ -222,8 +176,11 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
       }).toList();
     }
 
-    if (priceRange != null) {
-      result = result.where((p) => p.price >= priceRange.start && p.price <= priceRange.end).toList();
+    if (priceMin != null) {
+      result = result.where((p) => p.price >= priceMin).toList();
+    }
+    if (priceMax != null) {
+      result = result.where((p) => p.price <= priceMax).toList();
     }
 
     if (onlyAvailable) {
