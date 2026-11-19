@@ -65,6 +65,8 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
   final _websiteController = TextEditingController();
   final _priceController = TextEditingController();
   final _technologiesController = TextEditingController();
+  final _runGuideWindowsController = TextEditingController();
+  final _runGuideLinuxController = TextEditingController();
   final _demoVideoUrlController = TextEditingController();
   final _featuresController = TextEditingController();
 
@@ -125,6 +127,8 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       _previewEntries.addAll(editing.galleryImages.map(_ImageEntry.uploaded));
 
       _featuresController.text = editing.features.join(', ');
+      _runGuideWindowsController.text = editing.runGuideWindows;
+      _runGuideLinuxController.text = editing.runGuideLinux;
     } else {
       _category = defaultProjectCategory;
     }
@@ -138,6 +142,8 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
     _websiteController.dispose();
     _priceController.dispose();
     _technologiesController.dispose();
+    _runGuideWindowsController.dispose();
+    _runGuideLinuxController.dispose();
     _demoVideoUrlController.dispose();
     _featuresController.dispose();
     super.dispose();
@@ -425,6 +431,57 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       _archiveBytes = null;
       _archiveError = null;
     });
+  }
+
+  /// Fills both run-guide fields with the standard static-website guide from
+  /// [kStandardRunGuideWindows] / [kStandardRunGuideLinux], substituting
+  /// [INDEX.ZIP] and [FOLDER] placeholders with the actual archive file name
+  /// (or 'index.zip' / 'index' as fallback). Asks for confirmation if either
+  /// field already has content.
+  void _insertStandardGuide() {
+    final archiveName = (_archive?.fileName ?? (_archiveBytes != null ? 'index.zip' : null));
+    final folderName = archiveName != null && archiveName.endsWith('.zip')
+        ? archiveName.substring(0, archiveName.length - 4)
+        : 'index';
+    final windowsGuide = kStandardRunGuideWindows
+        .replaceAll('[INDEX.ZIP]', archiveName ?? 'index.zip')
+        .replaceAll('[FOLDER]', folderName);
+    final linuxGuide = kStandardRunGuideLinux
+        .replaceAll('[INDEX.ZIP]', archiveName ?? 'index.zip')
+        .replaceAll('[FOLDER]', folderName);
+
+    final hasExistingWindows = _runGuideWindowsController.text.trim().isNotEmpty;
+    final hasExistingLinux = _runGuideLinuxController.text.trim().isNotEmpty;
+
+    if (hasExistingWindows || hasExistingLinux) {
+      showDialog<bool?>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Overwrite existing guides?'),
+          content: Text(
+            'This will replace ${[if (hasExistingWindows) 'Windows', if (hasExistingLinux) 'Linux'].join(' and ')} steps. Continue?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      ).then<dynamic>((confirmed) {
+        if (!mounted || confirmed != true) return;
+        setState(() {
+          _runGuideWindowsController.text = windowsGuide;
+          _runGuideLinuxController.text = linuxGuide;
+        });
+      });
+    } else {
+      setState(() {
+        _runGuideWindowsController.text = windowsGuide;
+        _runGuideLinuxController.text = linuxGuide;
+      });
+    }
   }
 
   /// Uploads the archive ZIP to Telegram storage with purpose=archive flag.
@@ -777,6 +834,8 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         createdBy: user.uid,
         createdAt: widget.editingProject?.createdAt ?? DateTime.now(),
         updatedAt: DateTime.now(),
+        runGuideWindows: _runGuideWindowsController.text.trim(),
+        runGuideLinux: _runGuideLinuxController.text.trim(),
       );
 
       final repo = ref.read(projectRepositoryProvider);
@@ -1056,6 +1115,48 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                   validator: _validateTechnologies,
                 ),
                 SizedBox(height: 24),
+                _SectionTitle(title: 'How to run this project'),
+                SizedBox(height: 6),
+                Text(
+                  'Optional: step-by-step instructions for students to run your project.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _insertStandardGuide(),
+                      icon: const Icon(Icons.auto_awesome, size: 16),
+                      label: const Text('Insert standard guide'),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12),
+                _TextFieldRow(
+                  label: 'Windows steps',
+                  controller: _runGuideWindowsController,
+                  minLines: 4,
+                  maxLines: 14,
+                  hint: 'Step 1 – Extract ZIP Folder ...',
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Start each step with: Step N – Title. Put commands inside ``` fences. Use \'Expected Output\' before an output block.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: 12),
+                _TextFieldRow(
+                  label: 'Ubuntu / Linux steps',
+                  controller: _runGuideLinuxController,
+                  minLines: 4,
+                  maxLines: 14,
+                  hint: 'Step 1 - Extract ZIP Folder ...',
+                ),
+                SizedBox(height: 16),
                 if (_saveStatus != null) ...[
                   Text(_saveStatus!),
                   SizedBox(height: 8),

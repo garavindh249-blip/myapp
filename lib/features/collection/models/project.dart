@@ -75,6 +75,13 @@ class Project {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Optional run-guide text for Windows (set by owner in the admin form).
+  /// Stored as raw markdown-like text; parsed client-side into [GuideStep]s.
+  final String runGuideWindows;
+
+  /// Optional run-guide text for Ubuntu / Linux.
+  final String runGuideLinux;
+
   /// True when the source document actually carried a `previewImages` KEY.
   ///
   /// Key presence — not emptiness — is what separates "the owner saved a
@@ -104,6 +111,8 @@ class Project {
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
+    this.runGuideWindows = '',
+    this.runGuideLinux = '',
     this.homeImage,
     this.archive,
     List<ProjectImage>? previewImages,
@@ -225,6 +234,8 @@ class Project {
       createdBy: data['createdBy'] as String,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+      runGuideWindows: data['runGuideWindows'] as String? ?? '',
+      runGuideLinux: data['runGuideLinux'] as String? ?? '',
     );
   }
 
@@ -260,6 +271,8 @@ class Project {
       'createdBy': createdBy,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
+      if (runGuideWindows.trim().isNotEmpty) 'runGuideWindows': runGuideWindows.trim(),
+      if (runGuideLinux.trim().isNotEmpty) 'runGuideLinux': runGuideLinux.trim(),
     };
   }
 }

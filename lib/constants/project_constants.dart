@@ -73,3 +73,77 @@ const ownerEmails = [
   'garavindh249@gmail.com',
   'testing1213@gmail.com',
 ];
+
+/// Standard "how to run" guide text pre-filled by the "Insert standard guide"
+/// button in the owner upload form. Both guides describe running a static
+/// HTML/JS/CSS project from an extracted ZIP via Python's built-in HTTP server.
+///
+/// The placeholder `[INDEX.ZIP]` is replaced at insert-time with the actual
+/// archive file name when one exists on the project; otherwise it stays as
+/// `index.zip`. Same for `[FOLDER]` → folder name derived from the archive.
+const kStandardRunGuideWindows = r'''Step 1 – Extract ZIP Folder
+1. Right-click [INDEX.ZIP].
+2. Select Extract All.
+3. Open the extracted [FOLDER] folder.
+4. Click Extract.
+
+Step 2 – Open Project in VS Code
+1. Open VS Code.
+2. Click File → Open Folder.
+3. Select the extracted [FOLDER] folder.
+4. Click Select Folder.
+
+Step 3 – Open Terminal
+Press:
+Ctrl + `
+
+Step 4 – Run Project
+Type this command
+
+python -m http.server 8000
+
+Expected Output
+Serving HTTP on :: port 8000
+
+Step 5 – Open Browser
+1. Open any browser.
+2. Go to http://localhost:8000.
+''';
+
+const kStandardRunGuideLinux = r'''Ubuntu / Linux terminal commands
+
+Step 1 - Extract ZIP Folder
+```
+unzip index.zip
+```
+
+Step 2 - Open Project Folder
+```
+cd index
+```
+
+Step 3 - Open VS Code
+```
+code .
+```
+
+Step 4 - Check Python
+```
+python3 --version
+```
+
+Step 5 - Run Project
+```
+python3 -m http.server 8000
+```
+
+Expected Output
+```
+Serving HTTP on 0.0.0.0 port 8000
+```
+
+Step 6 - Open Browser
+```
+http://localhost:8000
+```
+''';

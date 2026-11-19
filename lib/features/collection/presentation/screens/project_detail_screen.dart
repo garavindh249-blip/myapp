@@ -17,6 +17,7 @@ import '../../../../features/payments/presentation/widgets/purchase_button.dart'
 import '../widgets/price_text.dart';
 import '../widgets/project_image_gallery.dart';
 import '../widgets/project_image_widget.dart';
+import '../widgets/run_guide_section.dart';
 import 'in_app_browser_screen.dart';
 import 'project_image_viewer_screen.dart';
 
@@ -380,6 +381,13 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                             .toList(),
                       ),
                     ],
+
+                    SizedBox(height: 24),
+                    RunGuideSection(
+                      runGuideWindows: project.runGuideWindows,
+                      runGuideLinux: project.runGuideLinux,
+                      onMessageUs: (ctx, _) => openProjectChat(ctx, ref, project),
+                    ),
 
                     SizedBox(height: 8),
                   ],
