@@ -27,6 +27,7 @@
 const ALLOWED_ORIGINS = [
   'https://student-project-app-4827.web.app',
   'https://student-project-app-4827.firebaseapp.com',
+  'https://nexcollageengineering.free.nf',
 ];
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;

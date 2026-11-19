@@ -1,5 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../data/project_image_cache.dart' show projectImageCache;
 import '../../models/project_image.dart';
 import '../widgets/project_image_widget.dart';
 
@@ -67,6 +72,8 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
     super.initState();
     _index = widget.initialIndex.clamp(0, _lastIndex);
     _pageController = PageController(initialPage: _index);
+    // Pre-load neighbours of the initial image so the first swipe is instant.
+    unawaited(_preloadAdjacent(_index));
   }
 
   @override
@@ -108,6 +115,58 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
       _index = page;
       _zoomed = zoomed;
     });
+    // Pre-load adjacent images into the byte cache so the next swipe renders
+    // instantly without a network round-trip.
+    unawaited(_preloadAdjacent(page));
+  }
+
+  /// Fetches bytes for image indices surrounding [centerIndex] and stores them
+  /// in [projectImageCache]. The fetch is fire-and-forget — any widget that
+  /// later builds with one of these keys reads the cache synchronously and
+  /// skips the spinner / network call entirely.
+  Future<void> _preloadAdjacent(int centerIndex) async {
+    final ids = <int>[];
+    // Preload: immediate neighbours + one further out for fast swiping.
+    for (final delta in [-2, -1, 1, 2]) {
+      final id = centerIndex + delta;
+      if (id >= 0 && id <= _lastIndex && !ids.contains(id)) ids.add(id);
+    }
+    // Guard against tests that run without an initialised Firebase app —
+    // accessing FirebaseAuth.instance throws a FirebaseException there.
+    late final User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return;
+    }
+    if (user == null) return;
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) return;
+    for (final i in ids) {
+      final image = widget.images[i];
+      final key = '${image.fileId}_f';
+      // Skip if already cached.
+      if (projectImageCache.memory(key) != null) continue;
+      final url = projectImageUrl(image.fileId);
+      if (url == null) continue;
+      _fetchAndCache(url, key, token);
+    }
+  }
+
+  Future<void> _fetchAndCache(
+    String url,
+    String key,
+    String token,
+  ) async {
+    try {
+      final resp = await http.get(Uri.parse(url), headers: {
+        'Authorization': 'Bearer $token',
+      });
+      if (resp.statusCode != 200) return;
+      projectImageCache.put(key, resp.bodyBytes);
+    } catch (_) {
+      // Don't surface cache-miss errors — the widget will retry on its own.
+    }
   }
 
   @override

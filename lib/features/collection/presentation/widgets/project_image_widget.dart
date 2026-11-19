@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../../core/theme/app_theme.dart';
+import '../../data/project_image_cache.dart' show projectImageCache;
 import '../../models/project_image.dart';
 
 /// Base URL of the deployed Firebase Functions project.
@@ -84,6 +88,10 @@ class _ProjectImageWidgetState extends State<ProjectImageWidget> {
   /// Flutter's per-provider failure state).
   int _attempt = 0;
 
+  /// Cached image bytes from [projectImageCache] or a prior download. Non-null
+  /// means we can render immediately without a network round-trip.
+  Uint8List? _imageBytes;
+
   String? _url() {
     final image = widget.image;
     final fileId = widget.isThumbnail && image.thumbFileId.isNotEmpty
@@ -93,9 +101,88 @@ class _ProjectImageWidgetState extends State<ProjectImageWidget> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // Check cache synchronously — if bytes were pre-loaded by the viewer this
+    // fires instantly with no spinner. Wrapped in try/catch because unit tests
+    // run without an initialised Firebase app and FirebaseAuth.instance
+    // throws a FirebaseException in that case; the original FutureBuilder
+    // path was resilient to that because the null-aware getter returns null.
+    try {
+      final cached = projectImageCache.memory(_cacheKey);
+      if (cached != null) {
+        _imageBytes = cached;
+      } else {
+        // Kick off a background fetch; widgets that appear off-screen won't block
+        // the build because _imageBytes stays null until the future completes.
+        _loadImageBytes();
+      }
+    } catch (_) {
+      // No Firebase app in test environment — leave _imageBytes null and let
+      // the FutureBuilder fall through to the gradient placeholder.
+    }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  /// Computes a stable cache key for this image variant (thumb or full).
+  String get _cacheKey => widget.isThumbnail
+      ? '${widget.image.thumbFileId.isNotEmpty ? widget.image.thumbFileId : widget.image.fileId}_t'
+      : '${widget.image.fileId}_f';
+
+  /// Fetches image bytes from telegram-file, caches them in [projectImageCache],
+  /// and assigns them to [_imageBytes] via setState so the build reruns with
+  /// MemoryImage (instant rendering, no more network delay on the same device).
+  Future<void> _loadImageBytes() async {
+    final url = _url();
+    if (url == null) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) return;
+
+    try {
+      final resp = await http.get(
+        Uri.parse(url),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (!mounted || resp.statusCode != 200) return;
+      final bytes = resp.bodyBytes;
+      projectImageCache.put(_cacheKey, bytes);
+      if (!mounted) return;
+      setState(() => _imageBytes = bytes);
+    } catch (_) {
+      if (!mounted) return;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final url = _url();
     if (url == null) return _ImageFallback(category: widget.category);
+
+    // Cache hit: render immediately from memory — no spinner, no network call.
+    if (_imageBytes != null) {
+      return Image.memory(
+        _imageBytes!,
+        key: ValueKey('cached:$url#$_attempt'),
+        fit: widget.fit,
+        width: double.infinity,
+        height: double.infinity,
+        frameBuilder: (context, child, frame, sync) {
+          if (sync) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
+      );
+    }
 
     return FutureBuilder<String?>(
       future: FirebaseAuth.instance.currentUser?.getIdToken(),
