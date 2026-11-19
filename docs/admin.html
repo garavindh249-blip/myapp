@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Student Project App</title>
+  <!--
+    NOTE (CSP): No Content-Security-Policy meta tag is added here because
+    Firebase Auth popup/redirect flows require specific nonce/script-src
+    entries that vary by SDK version, and a restrictive policy risks blocking
+    those flows. The page avoids innerHTML for user content and uses textContent
+    instead. If you add a CSP header server-side later, ensure it permits:
+      script-src 'self' https://www.gstatic.com;
+      connect-src 'self' https://*.firebaseio.com https://*.supabase.co;
+      img-src 'self' blob: data: https://*.supabase.co;
+      frame-src https://accounts.google.com;
+  -->
+  <!-- Firebase SDK v10.14.1 — pinned exact version from gstatic (compat build for popup auth) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #4F46E5; --primary-light: #EEF2FF; --primary-dark: #3730A3;
+      --surface: #FFFFFF; --bg: #F8FAFC; --text: #0F172A;
+      --muted: #64748B; --border: #E2E8F0;
+      --success: #16A34A; --warning: #D97706; --error: #DC2626;
+      --radius: 12px; --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.04);
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+    button { cursor: pointer; font-family: inherit; }
+    input, textarea, select { font-family: inherit; font-size: inherit; }
+
+    /* ── Login ── */
+    .login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+    .login-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 40px; max-width: 380px; width: 100%; text-align: center; }
+    .login-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+    .btn-google { display: inline-flex; align-items: center; gap: 10px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 20px; font-size: 15px; font-weight: 600; color: var(--text); transition: border-color .15s, box-shadow .15s; width: 100%; justify-content: center; }
+    .btn-google:hover { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .btn-google svg { flex-shrink: 0; }
+    .login-error { margin-top: 16px; padding: 12px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; color: var(--error); font-size: 13px; display: none; }
+    .login-error.visible { display: block; }
+
+    /* ── Layout ── */
+    .app-layout { display: none; flex-direction: column; min-height: 100vh; }
+    .app-layout.active { display: flex; }
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 100; }
+    .topbar-brand { font-size: 17px; font-weight: 700; color: var(--primary); }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .topbar-email { font-size: 13px; color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn-logout { background: none; border: 1.5px solid var(--border); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--muted); transition: all .15s; }
+    .btn-logout:hover { border-color: var(--error); color: var(--error); }
+    .main-content { flex: 1; padding: 20px; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+    /* ── Toolbar ── */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
+    .search-box { flex: 1; min-width: 200px; padding: 9px 14px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border-color .15s; }
+    .search-box:focus { border-color: var(--primary); }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; transition: all .15s; }
+    .chip:hover { border-color: var(--primary); color: var(--primary); }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-add { background: var(--primary); border: none; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 600; color: #fff; display: inline-flex; align-items: center; gap: 6px; transition: background .15s; white-space: nowrap; }
+    .btn-add:hover { background: var(--primary-dark); }
+
+    /* ── Grid & Cards ── */
+    .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .project-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; transition: box-shadow .15s; }
+    .project-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,.1); }
+    .card-cover { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: linear-gradient(135deg, #5B8DEF, #8B5FEF); display: block; }
+    .card-body { padding: 14px 16px; }
+    .card-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-price { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .card-category { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+    .badge-published { background: #DCFCE7; color: #16A34A; }
+    .badge-draft { background: #FEF3C7; color: #D97706; }
+    .badge-available { background: #DBEAFE; color: #2563EB; }
+    .badge-unavailable { background: #F1F5F9; color: #64748B; }
+    .badge-zip { background: #F3E8FF; color: #7C3AED; }
+    .card-actions { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .btn-edit { flex: 1; padding: 7px; border: 1.5px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text); transition: all .15s; }
+    .btn-edit:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-delete { padding: 7px 12px; border: 1.5px solid #FECACA; border-radius: 6px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--error); transition: all .15s; }
+    .btn-delete:hover { background: #FEF2F2; }
+    .btn-toggle { padding: 7px 12px; border: 1.5px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; font-weight: 600; color: var(--muted); transition: all .15s; }
+    .btn-toggle:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* ── States ── */
+    .state-msg { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .state-msg h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+    .state-msg p { font-size: 14px; margin-bottom: 16px; }
+    .btn-retry { background: var(--primary); border: none; border-radius: 8px; padding: 8px 20px; font-size: 14px; font-weight: 600; color: #fff; }
+    .skeleton-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .skeleton-cover { width: 100%; aspect-ratio: 16/10; background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    .skeleton-body { padding: 14px 16px; }
+    .skeleton-line { height: 14px; background: #E2E8F0; border-radius: 4px; margin-bottom: 8px; animation: shimmer 1.5s infinite; }
+    .skeleton-line.w60 { width: 60%; }
+    .skeleton-line.w40 { width: 40%; }
+    @keyframes shimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
+
+    /* ── Modal / Editor ── */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; align-items: flex-start; justify-content: center; padding: 20px; overflow-y: auto; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface); border-radius: var(--radius); box-shadow: 0 8px 40px rgba(0,0,0,.15); width: 100%; max-width: 680px; margin: 20px auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .modal-header h2 { font-size: 18px; font-weight: 700; }
+    .btn-close-modal { background: none; border: none; font-size: 22px; color: var(--muted); line-height: 1; padding: 4px; }
+    .btn-close-modal:hover { color: var(--text); }
+    .modal-body { padding: 20px; max-height: calc(100vh - 180px); overflow-y: auto; }
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .form-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .form-input, .form-textarea, .form-select { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border-color .15s; background: var(--surface); }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--primary); }
+    .form-input.error, .form-textarea.error, .form-select.error { border-color: var(--error); }
+    .form-error { font-size: 12px; color: var(--error); margin-top: 4px; display: none; }
+    .form-error.visible { display: block; }
+    .form-textarea { resize: vertical; min-height: 80px; }
+    .char-counter { font-size: 12px; color: var(--muted); text-align: right; margin-top: 2px; }
+    .char-counter.over { color: var(--error); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 540px) { .form-row { grid-template-columns: 1fr; } }
+
+    /* Toggle switches */
+    .toggle-row { display: flex; gap: 20px; flex-wrap: wrap; }
+    .toggle-item { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .toggle-item input { display: none; }
+    .toggle-track { width: 40px; height: 22px; background: #CBD5E1; border-radius: 11px; position: relative; transition: background .15s; flex-shrink: 0; }
+    .toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform .15s; }
+    .toggle-item input:checked + .toggle-track { background: var(--primary); }
+    .toggle-item input:checked + .toggle-track::after { transform: translateX(18px); }
+    .toggle-label { font-size: 14px; font-weight: 500; }
+
+    /* Section titles */
+    .section-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+    .section-desc { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+
+    /* Image zones — drag & drop states */
+    .image-drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; transition: all .15s; background: var(--bg); }
+    .image-drop-zone:hover { border-color: var(--primary); background: var(--primary-light); }
+    .image-drop-zone.drag-over { border-color: var(--primary); background: #DDD6FE; box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+    .image-drop-zone.has-image { border-style: solid; border-color: var(--primary); padding: 10px; }
+    .cover-preview { max-width: 100%; max-height: 200px; border-radius: 6px; display: block; margin: 0 auto; }
+    .preview-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 88px; padding: 4px; border: 1px dashed transparent; border-radius: 6px; transition: border-color .15s; }
+    .preview-list.drag-over { border-color: var(--primary); background: var(--primary-light); }
+    .preview-thumb { position: relative; width: 80px; height: 80px; flex-shrink: 0; }
+    .preview-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
+    .preview-thumb .remove-btn { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--error); color: #fff; border: none; font-size: 11px; display: flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1; opacity: 0; transition: opacity .15s; }
+    .preview-thumb:hover .remove-btn { opacity: 1; }
+    .preview-thumb .move-btns { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+    .preview-thumb:hover .move-btns { opacity: 1; }
+    .preview-thumb .move-btns button { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); font-size: 10px; cursor: pointer; }
+    .preview-thumb .move-btns button:hover { background: var(--primary-light); }
+    .btn-pick { background: var(--primary); border: none; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 600; color: #fff; }
+    .btn-pick:hover { background: var(--primary-dark); }
+    .btn-pick:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ZIP section */
+    .zip-info { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .zip-remove { color: var(--error); font-size: 13px; cursor: pointer; text-decoration: underline; background: none; border: none; margin-left: 8px; }
+
+    /* Progress panel */
+    .progress-panel { background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 14px; margin-bottom: 16px; display: none; }
+    .progress-panel.visible { display: block; }
+    .progress-step { font-size: 13px; font-weight: 600; color: #0369A1; margin-bottom: 6px; }
+    .progress-bar-track { height: 6px; background: #E0F2FE; border-radius: 3px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: #0284C7; border-radius: 3px; transition: width .3s; }
+    .progress-details { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .progress-detail-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+    .progress-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .dot-done { background: var(--success); }
+    .dot-fail { background: var(--error); }
+    .dot-wait { background: var(--border); }
+    .dot-running { background: var(--warning); animation: blink 1s infinite; }
+    @keyframes blink { 50%{opacity:.3} }
+    .btn-progress-retry { font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--primary); cursor: pointer; }
+
+    /* Footer buttons */
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; padding: 16px 20px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .btn-save { background: var(--primary); border: none; border-radius: 8px; padding: 10px 24px; font-size: 14px; font-weight: 600; color: #fff; }
+    .btn-save:hover { background: var(--primary-dark); }
+    .btn-save:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-preview { background: none; border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .btn-preview:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-cancel { background: none; border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .btn-cancel:hover { border-color: var(--text); color: var(--text); }
+
+    /* Confirm dialog */
+    .confirm-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 300; align-items: center; justify-content: center; padding: 20px; }
+    .confirm-overlay.open { display: flex; }
+    .confirm-box { background: var(--surface); border-radius: var(--radius); box-shadow: 0 8px 40px rgba(0,0,0,.15); max-width: 380px; width: 100%; padding: 24px; }
+    .confirm-box h3 { font-size: 17px; margin-bottom: 8px; }
+    .confirm-box p { font-size: 14px; color: var(--muted); margin-bottom: 20px; }
+    .confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-confirm-delete { background: var(--error); border: none; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 600; color: #fff; }
+    .btn-confirm-delete:hover { background: #B91C1C; }
+
+    /* Dry run output */
+    .dryrun-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 300; align-items: flex-start; justify-content: center; padding: 20px; overflow-y: auto; }
+    .dryrun-overlay.open { display: flex; }
+    .dryrun-box { background: var(--surface); border-radius: var(--radius); box-shadow: 0 8px 40px rgba(0,0,0,.15); max-width: 720px; width: 100%; margin: 20px auto; }
+    .dryrun-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .dryrun-header h3 { font-size: 16px; font-weight: 700; }
+    .dryrun-body { padding: 20px; }
+    .dryrun-pre { background: #1E293B; color: #E2E8F0; border-radius: 8px; padding: 16px; font-size: 12px; font-family: 'Courier New', monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 60vh; }
+
+    /* Self test */
+    .selftest-section { background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: var(--radius); padding: 20px; margin: 20px auto; max-width: 720px; }
+    .selftest-section h2 { font-size: 16px; margin-bottom: 12px; }
+    .selftest-result { padding: 8px 12px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
+    .selftest-pass { background: #DCFCE7; color: #16A34A; }
+    .selftest-fail { background: #FEF2F2; color: #DC2626; }
+  </style>
+</head>
+<body>
+
+<!-- ════ LOGIN SCREEN ════ -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <h1>Admin Panel</h1>
+    <p>Sign in with your Google account to manage projects.</p>
+    <button id="btnLogin" class="btn-google">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.27 17.68 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24.01 24.01 0 0 0 0 21.56l7.98-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-7.66 2.3-5.87 0-10.85-3.95-12.65-9.35l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      Continue with Google
+    </button>
+    <div id="loginError" class="login-error"></div>
+  </div>
+</div>
+
+<!-- ════ ADMIN LAYOUT ════ -->
+<div id="appLayout" class="app-layout">
+  <header class="topbar">
+    <span class="topbar-brand">Admin</span>
+    <div class="topbar-right">
+      <span id="userEmail" class="topbar-email"></span>
+      <button id="btnLogout" class="btn-logout">Logout</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="toolbar">
+      <input id="searchBox" class="search-box" type="text" placeholder="Search by title…" />
+      <div id="filterChips" class="filter-chips">
+        <button class="chip active" data-cat="">All</button>
+        <button class="chip" data-cat="Template">Template</button>
+        <button class="chip" data-cat="Web Project">Web Project</button>
+        <button class="chip" data-cat="Android App">Android App</button>
+      </div>
+      <button id="btnAdd" class="btn-add">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        Add Project
+      </button>
+    </div>
+
+    <div id="projectsContainer">
+      <div id="skeletonGrid" class="projects-grid"></div>
+      <div id="projectsList" class="projects-grid" style="display:none"></div>
+      <div id="emptyState" class="state-msg" style="display:none">
+        <h3>No projects yet</h3>
+        <p>Click "Add Project" to create your first one.</p>
+      </div>
+      <div id="errorState" class="state-msg" style="display:none">
+        <h3>Failed to load projects</h3>
+        <p id="errorDetail"></p>
+        <button id="btnRetry" class="btn-retry">Retry</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ════ EDITOR MODAL ════ -->
+<div id="editorOverlay" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="editorTitle">Edit Project</h2>
+      <button id="btnCloseEditor" class="btn-close-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="progressPanel" class="progress-panel">
+        <div id="progressStep" class="progress-step"></div>
+        <div class="progress-bar-track"><div id="progressFill" class="progress-bar-fill" style="width:0%"></div></div>
+        <div id="progressDetails" class="progress-details"></div>
+      </div>
+
+      <input type="hidden" id="editProjectId" />
+
+      <!-- Title -->
+      <div class="form-group">
+        <label class="form-label">Project Title *</label>
+        <input id="fTitle" class="form-input" type="text" maxlength="100" />
+        <div id="eTitle" class="form-error"></div>
+      </div>
+
+      <!-- Short description -->
+      <div class="form-group">
+        <label class="form-label">Short Description *</label>
+        <textarea id="fShortDesc" class="form-textarea" maxlength="160" rows="3"></textarea>
+        <div class="char-counter"><span id="shortCount">0</span>/160</div>
+        <div id="eShortDesc" class="form-error"></div>
+      </div>
+
+      <!-- Full description -->
+      <div class="form-group">
+        <label class="form-label">Full Description</label>
+        <textarea id="fDescription" class="form-textarea" maxlength="5000" rows="5"></textarea>
+        <div class="char-counter"><span id="descCount">0</span>/5000</div>
+        <div id="eDescription" class="form-error"></div>
+      </div>
+
+      <!-- Category & Type row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Project Category *</label>
+          <select id="fCategory" class="form-select">
+            <option value="Template">Template</option>
+            <option value="Web Project" selected>Web Project</option>
+            <option value="Android App">Android App</option>
+          </select>
+          <div id="categoryHint" class="form-hint" style="display:none"></div>
+          <div id="eCategory" class="form-error"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Project Type *</label>
+          <select id="fType" class="form-select">
+            <option value="School Project">School Project</option>
+            <option value="College Project">College Project</option>
+            <option value="Mini Project">Mini Project</option>
+            <option value="Final Year Project">Final Year Project</option>
+          </select>
+          <div id="eType" class="form-error"></div>
+        </div>
+      </div>
+
+      <!-- Price & Website row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Price (₹) *</label>
+          <input id="fPrice" class="form-input" type="number" min="0" step="1" />
+          <div id="ePrice" class="form-error"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Website / Demo Link *</label>
+          <input id="fWebsite" class="form-input" type="url" />
+          <div id="eWebsite" class="form-error"></div>
+        </div>
+      </div>
+
+      <!-- Demo Video -->
+      <div class="form-group">
+        <label class="form-label">Demo Video (link, optional)</label>
+        <input id="fDemoVideo" class="form-input" type="url" placeholder="e.g. https://youtu.be/…" />
+        <div id="eDemoVideo" class="form-error"></div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <div class="toggle-row">
+          <label class="toggle-item">
+            <input type="checkbox" id="fAvailable" checked />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Available</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="fPublished" checked />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Published</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Cover image -->
+      <div class="form-group">
+        <div class="section-title">Home / Cover Image *</div>
+        <div class="section-desc">Shown on the project card and at the top of the detail page. One image.</div>
+        <div id="coverSection">
+          <div id="coverDropZone" class="image-drop-zone" tabindex="0" role="button" aria-label="Select cover image. Click or drag and drop an image here.">
+            <div id="coverPlaceholder">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+              <div id="coverPlaceholderText" style="margin-top:8px;font-size:13px;color:#64748B">Select cover image</div>
+            </div>
+            <img id="coverPreviewImg" class="cover-preview" style="display:none" alt="" />
+            <div id="coverFileInfo" style="margin-top:8px;font-size:12px;color:#64748B;display:none"></div>
+          </div>
+          <div id="coverActionsRow" style="margin-top:8px;display:none;gap:8px">
+            <button id="btnReplaceCover" class="btn-pick" type="button">Replace</button>
+            <button id="btnRemoveCover" class="btn-pick" type="button" style="background:var(--error)">Remove</button>
+          </div>
+          <div id="coverHint" class="form-hint" style="margin-top:4px"></div>
+        </div>
+        <div id="eCover" class="form-error"></div>
+      </div>
+
+      <!-- Preview images -->
+      <div class="form-group">
+        <div class="section-title">Preview Images / Screenshots</div>
+        <div class="section-desc">Extra screenshots shown in the gallery. Up to 8. Optional. Drag &amp; drop or click to add.</div>
+        <button id="btnPickPreviews" class="btn-pick" type="button">+ Add Preview Images</button>
+        <div id="previewList" class="preview-list" tabindex="0" role="list" aria-label="Preview images. Drag and drop to reorder."></div>
+        <div id="ePreviews" class="form-error"></div>
+      </div>
+
+      <!-- ZIP archive -->
+      <div class="form-group">
+        <div class="section-title">Project Archive (ZIP Deliverable)</div>
+        <div class="section-desc">Upload the index.zip file students receive after payment. Max 50 MB.</div>
+        <input id="fZip" type="file" accept=".zip,application/zip" style="display:none" />
+        <button id="btnPickZip" class="btn-pick" type="button">Select ZIP file</button>
+        <div id="zipInfo" class="zip-info" style="display:none"></div>
+        <div id="eZip" class="form-error"></div>
+      </div>
+
+      <!-- Technologies -->
+      <div class="form-group">
+        <label class="form-label">Technologies Used (comma separated) *</label>
+        <input id="fTechnologies" class="form-input" type="text" placeholder="e.g. Flutter, Firebase, Dart" />
+        <div id="eTechnologies" class="form-error"></div>
+      </div>
+
+      <!-- Features -->
+      <div class="form-group">
+        <label class="form-label">Main Features (separate with commas) *</label>
+        <textarea id="fFeatures" class="form-textarea" rows="3" placeholder="e.g. Login, Payments, Admin panel"></textarea>
+        <div class="form-hint">Max 20 features. Duplicate names (case-insensitive) are removed automatically.</div>
+        <div id="eFeatures" class="form-error"></div>
+        <div id="featuresPreview" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button id="btnDryRun" class="btn-preview" type="button">Preview data</button>
+      <button id="btnCancel" class="btn-cancel" type="button">Cancel</button>
+      <button id="btnSave" class="btn-save" type="button">Save Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ DELETE CONFIRM ════ -->
+<div id="confirmDelete" class="confirm-overlay">
+  <div class="confirm-box">
+    <h3>Delete project?</h3>
+    <p id="confirmDeleteText"></p>
+    <div class="confirm-actions">
+      <button id="btnConfirmCancel" class="btn-cancel" type="button">Cancel</button>
+      <button id="btnConfirmDelete" class="btn-confirm-delete" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ ZIP REMOVE CONFIRM ════ -->
+<div id="confirmZipRemove" class="confirm-overlay">
+  <div class="confirm-box">
+    <h3>Remove ZIP archive?</h3>
+    <p id="confirmZipText"></p>
+    <div class="confirm-actions">
+      <button id="btnZipRemoveCancel" class="btn-cancel" type="button">Cancel</button>
+      <button id="btnZipRemoveConfirm" class="btn-confirm-delete" type="button">Remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ DRY RUN OUTPUT ════ -->
+<div id="dryrunOverlay" class="dryrun-overlay">
+  <div class="dryrun-box">
+    <div class="dryrun-header">
+      <h3>Dry Run — Data that would be written</h3>
+      <button id="btnCloseDryrun" class="btn-close-modal">&times;</button>
+    </div>
+    <div class="dryrun-body">
+      <pre id="dryrunPre" class="dryrun-pre"></pre>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ═══════════════════════════════════════════════════════════
+// Firebase config — copied from lib/firebase_options.dart (web)
+// ═══════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: 'AIzaSyBBLncvhs1mmZbtJDagERBXgWL9VlgIw9U',
+  appId: '1:761172109014:web:ef531884e9bd9395fe8b77',
+  messagingSenderId: '761172109014',
+  projectId: 'student-project-app-4827',
+  authDomain: 'student-project-app-4827.firebaseapp.com',
+  storageBucket: 'student-project-app-4827.firebasestorage.app',
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ═══════════════════════════════════════════════════════════
+// Constants (copied from lib/constants/project_constants.dart)
+// ADMIN_EMAILS mirrors ownerEmails. Real enforcement is in
+// firestore.rules isOwner() and the OWNER_EMAILS Supabase secret.
+// Image options match kFullImageOptions / kThumbnailOptions exactly.
+// ═══════════════════════════════════════════════════════════
+const ADMIN_EMAILS = ['garavindh249@gmail.com', 'testing1213@gmail.com'];
+const PROJECT_CATEGORIES = ['Template', 'Web Project', 'Android App'];
+const CATEGORY_LABELS = { Template: 'Template', 'Web Project': 'Web App', 'Web App (Dart)': 'Web App', PHP: 'Web App', 'Android App': 'Android App', 'Mobile App': 'Android App' };
+const MAX_PREVIEW_IMAGES = 8;
+const MAX_MAIN_FEATURES = 20;
+const MAX_SHORT_DESC_CHARS = 160;
+const MAX_ZIP_SIZE = 52428800; // 50 MB
+const IMG_FULL_MAX = 2000;   // kFullImageOptions.maxWidth/maxHeight
+const IMG_FULL_QUAL = 85;    // kFullImageOptions.quality
+const IMG_THUMB_MAX = 400;   // kThumbnailOptions.maxWidth/maxHeight
+const IMG_THUMB_QUAL = 80;   // kThumbnailOptions.quality
+// Hard limit on source image dimensions to prevent OOM in the browser
+const IMG_MAX_DIMENSION = 8000;
+// Timeout per single image upload call (images, not ZIP)
+const IMG_TIMEOUT_MS = 60000;
+const ZIP_TIMEOUT_MS = 5 * 60 * 1000;
+const K_FUNCTIONS_BASE_URL = 'https://wrqyamizvkvrkwifcbjv.functions.supabase.co/functions/v1';
+
+// ═══════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════
+let currentUser = null;
+let allProjects = [];
+let currentFilter = '';
+let currentSearch = '';
+let editingProject = null;
+let coverEntry = null;       // { fileId?, thumbFileId?, fileName?, size?, localFull?, localThumb? }
+let previewEntries = [];     // same shape per entry
+let zipEntry = null;         // { fileId?, fileName?, size?, bytes? }
+let deletingProjectId = null;
+// Track pending object URLs for revocation on close
+const pendingObjectUrls = new Set();
+const urlCache = new Map();  // fileId → objectURL (revoked on close)
+
+// ═══════════════════════════════════════════════════════════
+// DOM helpers
+// ═══════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const loginScreen = $('loginScreen');
+const appLayout = $('appLayout');
+const loginError = $('loginError');
+const userEmailEl = $('userEmail');
+const skeletonGrid = $('skeletonGrid');
+const projectsList = $('projectsList');
+const emptyState = $('emptyState');
+const errorState = $('errorState');
+const errorDetail = $('errorDetail');
+const editorOverlay = $('editorOverlay');
+const confirmDelete = $('confirmDelete');
+const confirmZipRemove = $('confirmZipRemove');
+const dryrunOverlay = $('dryrunOverlay');
+
+// ═══════════════════════════════════════════════════════════
+// Security helpers — never trust user content in HTML
+// ═══════════════════════════════════════════════════════════
+function escHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s ?? '';
+  return div.innerHTML;
+}
+function escAttr(s) {
+  return String(s ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function revokeUrl(url) {
+  if (url && url.startsWith('blob:')) { URL.revokeObjectURL(url); pendingObjectUrls.delete(url); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Auth
+// ═══════════════════════════════════════════════════════════
+async function signInWithGoogle() {
+  loginError.classList.remove('visible');
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope('email');
+    const result = await auth.signInWithPopup(provider);
+    return result.user;
+  } catch (err) {
+    if (err.code === 'auth/popup-closed-by-user') return null;
+    throw err;
+  }
+}
+
+function handleAuth(user) {
+  const email = (user?.email || '').trim().toLowerCase();
+  const verified = !!user?.emailVerified;
+  if (!ADMIN_EMAILS.includes(email)) {
+    showLoginError('This account (' + email + ') is not an admin account.');
+    if (user) auth.signOut();
+    return;
+  }
+  if (!verified) {
+    showLoginError('Please verify your email address before signing in.');
+    auth.signOut();
+    return;
+  }
+  currentUser = user;
+  userEmailEl.textContent = email;
+  loginScreen.style.display = 'none';
+  appLayout.classList.add('active');
+  loadProjects();
+}
+
+function showLoginError(msg) {
+  loginError.textContent = msg;
+  loginError.classList.add('visible');
+}
+
+$('btnLogin').addEventListener('click', async () => {
+  try {
+    const user = await signInWithGoogle();
+    if (user) handleAuth(user);
+  } catch (err) {
+    showLoginError(err.message || 'Login failed.');
+  }
+});
+$('btnLogout').addEventListener('click', () => auth.signOut());
+auth.onAuthStateChanged(user => {
+  if (user) handleAuth(user);
+  else {
+    currentUser = null;
+    loginScreen.style.display = 'flex';
+    appLayout.classList.remove('active');
+    allProjects = [];
+    renderProjects();
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// MIME detection from bytes (not from extension or file.type)
+// Matches the Dart isPngBytes logic; also handles JPEG and WebP
+// ═══════════════════════════════════════════════════════════
+function detectMimeFromBytes(bytes) {
+  // Guard against undefined/null bytes
+  if (!bytes || typeof bytes.length !== 'number') return null;
+  if (bytes.length < 4) return null;
+  // PNG: 89 50 4E 47
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return 'image/png';
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'image/jpeg';
+  // WebP: RIFF....WEBP
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+  return null;
+}
+
+function detectedMimeType(bytes) {
+  return detectMimeFromBytes(new Uint8Array(bytes)) || 'image/jpeg';
+}
+
+// ═══════════════════════════════════════════════════════════
+// Robust image pipeline (browser equivalent of image_pipeline.dart)
+// Matches kFullImageOptions (2000×2000 q85) and kThumbnailOptions (400×400 q80).
+// PNG stays PNG; everything else becomes JPEG (same as Dart encodedMime).
+// Falls back to plain Image element if createImageBitmap throws (older browsers).
+// Processes EXIF orientation safely; failures are ignored, not re-thrown.
+// ═══════════════════════════════════════════════════════════
+
+/** Read minimal EXIF orientation from JPEG APP1 marker. Returns 1–8 or null. */
+function readExifOrientation(arrayBuffer) {
+  if (!arrayBuffer || arrayBuffer.byteLength < 20) return null;
+  const view = new DataView(arrayBuffer);
+  // Must be JPEG SOI
+  if (view.getUint8(0) !== 0xFF || view.getUint8(1) !== 0xD8) return null;
+  let offset = 2;
+  while (offset + 1 < arrayBuffer.byteLength) {
+    const marker = view.getUint8(offset);
+    if (marker === 0xDA) break; // SOS — stop scanning
+    const len = offset + 1 < arrayBuffer.byteLength ? view.getUint16(offset + 1, false) : 0;
+    if (len < 2 || offset + 2 + len > arrayBuffer.byteLength) break;
+    if (marker === 0xE1) { // APP1 — potential EXIF
+      const seg = arrayBuffer.slice(offset + 2, offset + 2 + len - 2);
+      const head = String.fromCharCode(seg[0], seg[1], seg[2], seg[3]);
+      if (head === 'EXIF' || head === 'Exif') {
+        // seg layout: [0-3]="EXIF" [4-5]=zeros [6-7]=byte-order [8-9]=magic(42) [10-13]=IFD-offset
+        // Start DataView at the TIFF header (seg[6]) so offset 0 = byte order
+        const ev = new DataView(seg, 6);
+        const bo = ev.getUint16(0, false);
+        if (bo !== 0x4949 && bo !== 0x4D4D) break;
+        const le = bo === 0x4949;
+        if (ev.getUint16(2, le) !== 42) break;
+        const tiffStart = ev.getUint32(4, le);
+        if (tiffStart < 0 || tiffStart + 2 >= seg.byteLength - 6) break;
+        const numEntries = ev.getUint16(tiffStart, le);
+        if (numEntries < 1 || numEntries > 100) break;
+        for (let i = 0; i < numEntries; i++) {
+          const eoff = tiffStart + 2 + i * 12;
+          if (eoff + 8 > seg.byteLength - 6) break;
+          const tag = ev.getUint16(eoff, le);
+          if (tag === 0x0112) return ev.getUint16(eoff + 8, le);
+        }
+      }
+    }
+    offset += 2 + len;
+  }
+  return null;
+}
+
+/** Apply EXIF rotation matrix to a canvas context given orientation tag 1–8. */
+function applyExifTransform(ctx, orient, cw, ch) {
+  if (!orient || orient === 1) return;
+  ctx.save();
+  switch (orient) {
+    case 2: ctx.translate(cw, 0); ctx.scale(-1, 1); break;
+    case 3: ctx.translate(cw, ch); ctx.rotate(Math.PI); break;
+    case 4: ctx.translate(0, ch); ctx.scale(1, -1); break;
+    case 5: ctx.translate(0, ch); ctx.rotate(90 * Math.PI / 180); ctx.scale(1, -1); break;
+    case 6: ctx.translate(cw, ch); ctx.rotate(90 * Math.PI / 180); break;
+    case 7: ctx.translate(cw, 0); ctx.rotate(90 * Math.PI / 180); ctx.scale(-1, 1); break;
+    case 8: ctx.translate(0, 0); ctx.rotate(270 * Math.PI / 180); break;
+  }
+  ctx.restore();
+}
+
+/**
+ * Process raw image bytes: detect format, decode, optionally apply EXIF,
+ * resize to maxWidth×maxHeight preserving aspect ratio, re-encode.
+ *
+ * Returns Promise<Uint8Array> of the encoded bytes.
+ * Throws descriptive Error on unsupported/corrupted input.
+ */
+async function processImage(bytes, maxWidth, maxHeight, quality) {
+  if (!(bytes instanceof ArrayBuffer) && !(bytes instanceof Uint8Array)) {
+    throw new Error('Invalid image input: expected ArrayBuffer or Uint8Array');
+  }
+  const uint8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const mime = detectedMimeType(uint8);
+  if (!mime) throw new Error('Unsupported image format (could not detect from magic bytes)');
+  if (mime === 'image/svg+xml') throw new Error('SVG images are not supported. Please use JPG, PNG, or WebP.');
+  // HEIC/HEIF and others will fail at decode time; we catch below.
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(new Blob([uint8]));
+  } catch (bitmapErr) {
+    // Fallback: load via <img> element then redraw on canvas
+    console.error('[processImage] createImageBitmap failed for', mime, bitmapErr);
+  } finally {
+    if (bitmap) { bitmap.close(); bitmap = null; }
+  }
+
+  // Clean fallback using onload of Image element
+  const result = await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const blobUrl = URL.createObjectURL(new Blob([uint8]));
+    pendingObjectUrls.add(blobUrl);
+
+    img.onload = () => {
+      URL.revokeObjectURL(blobUrl);
+      pendingObjectUrls.delete(blobUrl);
+
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w <= 0 || h <= 0) { reject(new Error('Decoded image has zero dimensions')); return; }
+      if (w > IMG_MAX_DIMENSION || h > IMG_MAX_DIMENSION) {
+        reject(new Error('Image is too large (' + w + '×' + h + '). Maximum supported dimension is ' + IMG_MAX_DIMENSION + 'px.'));
+        return;
+      }
+
+      const scale = Math.min(maxWidth / w, maxHeight / h, 1.0);
+      const outW = Math.max(1, Math.round(w * scale));
+      const outH = Math.max(1, Math.round(h * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { reject(new Error('Could not get 2D context')); return; }
+
+      // Apply EXIF orientation if present (only for JPEGs)
+      let orient = null;
+      if (mime === 'image/jpeg') {
+        try { orient = readExifOrientation(uint8); }
+        catch (_) { /* ignore EXIF read failures */ }
+      }
+      if (orient && orient !== 1) {
+        // For orientations 5-8 the rendered dimensions swap
+        const needsSwap = (orient >= 5 && orient <= 8);
+        if (needsSwap) { canvas.width = outH; canvas.height = outW; }
+        applyExifTransform(ctx, orient, canvas.width, canvas.height);
+        // Redraw with corrected dimensions
+        ctx.drawImage(img, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.drawImage(img, 0, 0, outW, outH);
+      }
+
+      const outputMime = (mime === 'image/png') ? 'image/png' : 'image/jpeg';
+      const qualityVal = outputMime === 'image/png' ? undefined : (quality / 100);
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          // Final fallback: use toDataURL → parse as base64 → buffer
+          const dataUrl = canvas.toDataURL(outputMime, qualityVal);
+          const binaryStr = atob(dataUrl.split(',')[1]);
+          const bytes = new Uint8Array(binaryStr.length);
+          for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+          resolve(bytes.buffer);
+        } else {
+          blob.arrayBuffer().then(resolve).catch(reject);
+        }
+      }, outputMime, qualityVal);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      pendingObjectUrls.delete(blobUrl);
+      reject(new Error('Could not decode the image. It may be corrupted or in an unsupported format (e.g., HEIC).'));
+    };
+
+    img.src = blobUrl;
+  });
+
+  return new Uint8Array(result);
+}
+
+async function resizeFull(bytes) {
+  return processImage(bytes, IMG_FULL_MAX, IMG_FULL_MAX, IMG_FULL_QUAL);
+}
+async function resizeThumb(bytes) {
+  return processImage(bytes, IMG_THUMB_MAX, IMG_THUMB_MAX, IMG_THUMB_QUAL);
+}
+
+// ═══════════════════════════════════════════════════════════
+// Telegram function helpers
+// ═══════════════════════════════════════════════════════════
+async function getFreshToken() {
+  return currentUser ? currentUser.getIdToken(true) : '';
+}
+
+async function fetchWithToken(url, options = {}) {
+  const token = await getFreshToken();
+  const resp = await fetch(url, { ...(options || {}), headers: { ...(options.headers || {}), 'Authorization': 'Bearer ' + token } });
+  if (!resp.ok) {
+    // Try to read the body for a useful error message before rejecting
+    let body = '';
+    try { body = await resp.text(); } catch (_) { /* ignore */ }
+    throw new Error('HTTP ' + resp.status + ' from ' + url + ': ' + (body || '(no body)'));
+  }
+  return resp;
+}
+
+async function uploadImageBytes(bytes, originalName) {
+  const mime = isPngBytes(bytes) ? 'image/png' : 'image/jpeg';
+  const ext = mime === 'image/png' ? 'png' : 'jpg';
+  const dot = originalName.lastIndexOf('.');
+  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
+  const fileName = base + '.' + ext;
+  console.log('[uploadImageBytes]', { name: originalName, mime, size: bytes.byteLength, fileName });
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: mime }), fileName);
+  const url = K_FUNCTIONS_BASE_URL + '/telegram-upload';
+  try {
+    const resp = await fetchWithToken(url, { method: 'POST', body: form });
+    const data = await resp.json();
+    if (!data.fileId) throw new Error('Upload returned no fileId: ' + JSON.stringify(data));
+    return data.fileId;
+  } catch (err) {
+    // Distinguish CORS/network errors from HTTP errors
+    if (err.message.startsWith('HTTP')) {
+      // HTTP error — relay the full status + body from the function
+      throw err;
+    }
+    // Network / CORS error — give a helpful diagnosis
+    console.error('[uploadImageBytes FAILED]', {
+      name: originalName,
+      mime,
+      size: bytes.byteLength,
+      url,
+      error: err.name,
+      message: err.message,
+      stack: err.stack,
+    });
+    if (err.name === 'TypeError' && err.message.includes('Failed to fetch')) {
+      throw new Error('Network/CORS error uploading "' + originalName + '". Check the browser DevTools console (Network tab) for the real cause — likely a CORS preflight failure or the Supabase Edge Function is unreachable from this origin.');
+    }
+    throw new Error('Upload failed: ' + err.message);
+  }
+}
+
+async function uploadZipFn(bytes, name) {
+  const finalName = name.endsWith('.zip') ? name : name + '.zip';
+  const form = new FormData();
+  form.append('purpose', 'archive');
+  form.append('file', new Blob([bytes], { type: 'application/zip' }), finalName);
+  const resp = await fetchWithToken(K_FUNCTIONS_BASE_URL + '/telegram-upload', { method: 'POST', body: form });
+  if (resp.status !== 200) {
+    const text = await resp.text();
+    throw new Error('Archive upload failed (' + resp.status + '): ' + text);
+  }
+  const data = await resp.json();
+  return data.fileId;
+}
+
+function isPngBytes(bytes) {
+  // Guard against undefined/null bytes (e.g., failed image processing)
+  if (!bytes || typeof bytes.length !== 'number') return false;
+  return bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+}
+
+function projectImageUrl(fileId, purpose) {
+  purpose = purpose || 'project';
+  if (!fileId) return null;
+  return K_FUNCTIONS_BASE_URL + '/telegram-file?fileId=' + encodeURIComponent(fileId) + '&purpose=' + encodeURIComponent(purpose);
+}
+
+// ═══════════════════════════════════════════════════════════
+// Thumbnail cache with object URL revocation
+//
+// Uses <img> tags with the raw telegram-file URL. No Authorization header
+// means no CORS preflight — browsers simply ignore CORS on <img src>.
+// If the function returns a non-image response (403/401) the image fails
+// silently and the card gradient placeholder stays visible. This keeps the
+// UI stable regardless of whether the origin is allowlisted.
+// ═══════════════════════════════════════════════════════════
+function getCachedOrFetch(fileId) {
+  if (!fileId) return null;
+  const url = projectImageUrl(fileId);
+  if (!url) return null;
+  // Reuse cached object URL if available (from a prior successful fetch)
+  const cached = urlCache.get(fileId);
+  if (cached) return cached;
+  // Set img.src directly — browser ignores CORS on <img> regardless of
+  // whether the server sends Access-Control-Allow-Origin headers.
+  document.querySelectorAll('[data-thumb-id="' + escAttr(fileId) + '"]').forEach(img => {
+    img.src = url;
+  });
+  return null;
+}
+
+function revokeAllCachedUrls() {
+  for (const url of urlCache.values()) { try { URL.revokeObjectURL(url); } catch (_) {} }
+  urlCache.clear();
+  for (const url of pendingObjectUrls) { try { URL.revokeObjectURL(url); } catch (_) {} }
+  pendingObjectUrls.clear();
+}
+
+// ═══════════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════════
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+function timeoutPromise(ms) {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout after ' + (ms / 1000) + 's')), ms));
+}
+
+// ═══════════════════════════════════════════════════════════
+// Firestore: load all projects, sort newest first client-side
+// ═══════════════════════════════════════════════════════════
+async function loadProjects() {
+  skeletonGrid.innerHTML = '';
+  projectsList.style.display = 'none';
+  emptyState.style.display = 'none';
+  errorState.style.display = 'none';
+
+  for (let i = 0; i < 6; i++) {
+    const sk = document.createElement('div');
+    sk.className = 'skeleton-card';
+    const sc = document.createElement('div'); sc.className = 'skeleton-cover';
+    const sb = document.createElement('div'); sb.className = 'skeleton-body';
+    for (let j = 0; j < 3; j++) {
+      const line = document.createElement('div');
+      line.className = 'skeleton-line ' + (j === 0 ? 'w60' : 'w40');
+      sb.appendChild(line);
+    }
+    sk.appendChild(sc); sk.appendChild(sb);
+    skeletonGrid.appendChild(sk);
+  }
+
+  try {
+    const snap = await db.collection('projects').get();
+    skeletonGrid.innerHTML = '';
+    const projects = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    projects.sort((a, b) => {
+      const sa = a.createdAt?.seconds ?? 0;
+      const sb = b.createdAt?.seconds ?? 0;
+      return sb - sa;
+    });
+    allProjects = projects;
+    renderProjects();
+  } catch (err) {
+    console.error('Failed to load projects:', err);
+    skeletonGrid.innerHTML = '';
+    errorDetail.textContent = err.message || 'Unknown error';
+    errorState.style.display = 'block';
+  }
+}
+$('btnRetry').addEventListener('click', loadProjects);
+
+// ═══════════════════════════════════════════════════════════
+// Render project cards
+// ═══════════════════════════════════════════════════════════
+function renderProjects() {
+  const filtered = allProjects.filter(p => {
+    const matchesCat = !currentFilter || p.category === currentFilter;
+    const matchesSearch = !currentSearch || (p.title || '').toLowerCase().includes(currentSearch.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+
+  skeletonGrid.innerHTML = '';
+  skeletonGrid.style.display = 'none';
+
+  if (filtered.length === 0) {
+    projectsList.innerHTML = '';
+    projectsList.style.display = 'none';
+    emptyState.style.display = 'block';
+    return;
+  }
+  emptyState.style.display = 'none';
+  projectsList.innerHTML = '';
+  projectsList.style.display = 'grid';
+
+  for (const proj of filtered) {
+    const published = !!proj.published;
+    const available = !!proj.available;
+    const hasZip = !!(proj.archive && proj.archive.fileId);
+    const coverImg = proj.homeImage || (proj.images && proj.images[0]) || {};
+    const thumbFileId = (coverImg.thumbFileId || '').length > 0 ? coverImg.thumbFileId : (coverImg.fileId || '');
+
+    const card = document.createElement('div');
+    card.className = 'project-card';
+    card.dataset.id = proj.id;
+
+    const coverDiv = document.createElement('div');
+    coverDiv.className = 'card-cover-wrapper';
+    coverDiv.style.cssText = 'width:100%;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(135deg,#5B8DEF,#8B5FEF);position:relative;';
+    if (thumbFileId) {
+      const img = document.createElement('img');
+      img.className = 'card-cover';
+      img.dataset.thumbId = thumbFileId;
+      img.alt = '';
+      img.loading = 'lazy';
+      const cached = urlCache.get(thumbFileId);
+      if (cached) { img.src = cached; }
+      else { getCachedOrFetch(thumbFileId); }
+      coverDiv.appendChild(img);
+    } else {
+      // Static SVG placeholder via createElement (no innerHTML with user content)
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('width', '32');
+      svg.setAttribute('height', '32');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'rgba(255,255,255,.5)');
+      svg.setAttribute('stroke-width', '1.5');
+      svg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)';
+      const rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', '3'); rect.setAttribute('y', '3');
+      rect.setAttribute('width', '18'); rect.setAttribute('height', '18');
+      rect.setAttribute('rx', '2');
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', '9'); circle.setAttribute('cy', '9');
+      circle.setAttribute('r', '2');
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'm21 15-5-5L5 21');
+      [rect, circle, path].forEach(el => svg.appendChild(el));
+      coverDiv.appendChild(svg);
+    }
+
+    const catLabel = CATEGORY_LABELS[proj.category] || proj.category || '';
+    const price = Number(proj.price ?? 0);
+
+    card.appendChild(coverDiv);
+
+    const body = document.createElement('div');
+    body.className = 'card-body';
+
+    const catEl = document.createElement('div');
+    catEl.className = 'card-category';
+    catEl.textContent = catLabel;
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'card-title';
+    titleEl.textContent = proj.title || '';
+
+    const priceEl = document.createElement('div');
+    priceEl.className = 'card-price';
+    priceEl.textContent = '₹' + price.toLocaleString('en-IN');
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    const pubBadge = document.createElement('span');
+    pubBadge.className = 'badge ' + (published ? 'badge-published' : 'badge-draft');
+    pubBadge.textContent = published ? 'Published' : 'Draft';
+
+    const availBadge = document.createElement('span');
+    availBadge.className = 'badge ' + (available ? 'badge-available' : 'badge-unavailable');
+    availBadge.textContent = available ? 'Available' : 'Unavailable';
+
+    const zipBadge = document.createElement('span');
+    zipBadge.className = 'badge badge-zip';
+    zipBadge.textContent = 'ZIP';
+    zipBadge.style.display = hasZip ? '' : 'none';
+
+    meta.appendChild(pubBadge);
+    meta.appendChild(availBadge);
+    meta.appendChild(zipBadge);
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn-edit';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => openEditor(proj));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-delete';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => {
+      deletingProjectId = proj.id;
+      $('confirmDeleteText').textContent = 'Delete "' + (proj.title || proj.id) + '"? This cannot be undone.';
+      confirmDelete.classList.add('open');
+    });
+
+    const togBtn = document.createElement('button');
+    togBtn.className = 'btn-toggle';
+    togBtn.textContent = published ? 'Unpublish' : 'Publish';
+    togBtn.addEventListener('click', async () => {
+      try {
+        await db.collection('projects').doc(proj.id).update({
+          published: !published,
+          updatedAt: firebase.firestore.Timestamp.fromDate(new Date()),
+        });
+        proj.published = !published;
+        togBtn.textContent = !published ? 'Unpublish' : 'Publish';
+        renderProjects();
+      } catch (err) { alert('Toggle failed: ' + err.message); }
+    });
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+    actions.appendChild(togBtn);
+
+    body.appendChild(catEl);
+    body.appendChild(titleEl);
+    body.appendChild(priceEl);
+    body.appendChild(meta);
+    body.appendChild(actions);
+    card.appendChild(body);
+    projectsList.appendChild(card);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Search & filter
+// ═══════════════════════════════════════════════════════════
+$('searchBox').addEventListener('input', e => { currentSearch = e.target.value; renderProjects(); });
+$('filterChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentFilter = chip.dataset.cat || '';
+  renderProjects();
+});
+
+// ═══════════════════════════════════════════════════════════
+// Editor: open / close / reset
+// ═══════════════════════════════════════════════════════════
+function openEditor(project) {
+  editingProject = project || null;
+  $('editProjectId').value = project ? project.id : '';
+  $('editorTitle').textContent = project ? 'Edit Project' : 'Upload Project';
+  $('btnSave').textContent = project ? 'Update Project' : 'Save Project';
+
+  $('fTitle').value = project?.title || '';
+  $('fShortDesc').value = project?.shortDescription || '';
+  $('fDescription').value = project?.description || '';
+  const catVal = project?.category || 'Web Project';
+  $('fCategory').value = PROJECT_CATEGORIES.includes(catVal) ? catVal : catVal;
+  $('fType').value = project?.projectType || 'School Project';
+  $('fPrice').value = project?.price != null ? String(project.price) : '';
+  $('fWebsite').value = project?.websiteUrl || '';
+  $('fDemoVideo').value = project?.demoVideo?.url || '';
+  $('fAvailable').checked = project?.available ?? true;
+  $('fPublished').checked = project?.published ?? true;
+  $('fTechnologies').value = (project?.technologies || []).join(', ');
+  $('fFeatures').value = (project?.features || []).join(', ');
+  updateCharCounts();
+  updateFeaturePreview();
+  updateCategoryHint();
+
+  document.querySelectorAll('.form-error').forEach(e => { e.textContent = ''; e.classList.remove('visible'); });
+  document.querySelectorAll('.form-input, .form-textarea, .form-select').forEach(e => e.classList.remove('error'));
+
+  if (project) {
+    const cover = project.homeImage || (project.images && project.images[0]);
+    if (cover && cover.fileId) {
+      coverEntry = { fileId: cover.fileId, thumbFileId: cover.thumbFileId || '', fileName: cover.fileName || '', size: cover.size || 0 };
+    } else {
+      coverEntry = null;
+    }
+    previewEntries = (project.previewImages || []).map(img => ({
+      fileId: img.fileId || '',
+      thumbFileId: img.thumbFileId || '',
+      fileName: img.fileName || '',
+      size: img.size || 0,
+    }));
+    if (project.archive && project.archive.fileId) {
+      zipEntry = { fileId: project.archive.fileId, fileName: project.archive.fileName || 'index.zip', size: project.archive.size || 0 };
+    } else {
+      zipEntry = null;
+    }
+  } else {
+    coverEntry = null;
+    previewEntries = [];
+    zipEntry = null;
+  }
+
+  renderCoverSection();
+  renderPreviewList();
+  renderZipSection();
+  $('progressPanel').classList.remove('visible');
+  $('progressDetails').innerHTML = '';
+
+  editorOverlay.classList.add('open');
+}
+
+function closeEditor() {
+  editorOverlay.classList.remove('open');
+  editingProject = null;
+  coverEntry = null;
+  previewEntries = [];
+  zipEntry = null;
+  revokeAllCachedUrls();
+}
+
+$('btnCloseEditor').addEventListener('click', closeEditor);
+$('btnCancel').addEventListener('click', closeEditor);
+$('btnAdd').addEventListener('click', () => openEditor(null));
+editorOverlay.addEventListener('click', e => { if (e.target === editorOverlay) closeEditor(); });
+dryrunOverlay.addEventListener('click', e => { if (e.target === dryrunOverlay) dryrunOverlay.classList.remove('open'); });
+confirmDelete.addEventListener('click', e => { if (e.target === confirmDelete) { deletingProjectId = null; confirmDelete.classList.remove('open'); } });
+confirmZipRemove.addEventListener('click', e => { if (e.target === confirmZipRemove) confirmZipRemove.classList.remove('open'); });
+
+// ═══════════════════════════════════════════════════════════
+// Form validation
+// ═══════════════════════════════════════════════════════════
+function validateField(id, fn) {
+  const el = $(id);
+  const errKey = 'e' + id.replace('f', '');
+  const errEl = $(errKey);
+  if (!errEl) return true;
+  const msg = fn(el.value);
+  if (msg) { el.classList.add('error'); errEl.textContent = msg; errEl.classList.add('visible'); return false; }
+  else { el.classList.remove('error'); errEl.classList.remove('visible'); return true; }
+}
+
+function vRequired(v) { return (!v || !v.trim()) ? 'This field is required' : null; }
+function vMaxLen(v, n) { return v.length > n ? 'Must be under ' + n + ' characters' : null; }
+function vNonEmpty(v) { return (!v || !v.trim()) ? 'Please enter a value' : null; }
+function vWholeNum(v) {
+  if (!v || !v.trim()) return 'Please enter a price';
+  if (parseInt(v, 10).toString() !== v.trim()) return 'Please enter a whole number';
+  return null;
+}
+function vHttpUrl(v) {
+  if (!v || !v.trim()) return null;
+  try {
+    const u = new URL(v.trim());
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? null : 'Please enter a valid URL (http or https)';
+  } catch (_) { return 'Please enter a valid URL (http or https)'; }
+}
+
+function validateForm() {
+  let ok = true;
+  if (!validateField('fTitle', v => vRequired(v))) ok = false;
+  if (!validateField('fTitle', v => vMaxLen(v, 100))) ok = false;
+  if (!validateField('fShortDesc', v => vRequired(v))) ok = false;
+  if (!validateField('fShortDesc', v => vMaxLen(v, MAX_SHORT_DESC_CHARS))) ok = false;
+  if (!validateField('fDescription', v => vMaxLen(v, 5000))) ok = false;
+  if (!validateField('fPrice', v => vWholeNum(v))) ok = false;
+  if (!validateField('fWebsite', v => vNonEmpty(v))) ok = false;
+  if (!validateField('fWebsite', v => vHttpUrl(v))) ok = false;
+  if (!validateField('fDemoVideo', v => vHttpUrl(v))) ok = false;
+  if (!validateField('fTechnologies', v => vNonEmpty(v))) ok = false;
+  const featureItems = $('fFeatures').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (featureItems.length > MAX_MAIN_FEATURES) {
+    $('eFeatures').textContent = 'Too many main features (max ' + MAX_MAIN_FEATURES + ')';
+    $('eFeatures').classList.add('visible');
+    $('fFeatures').classList.add('error');
+    ok = false;
+  } else {
+    $('eFeatures').textContent = '';
+    $('eFeatures').classList.remove('visible');
+    $('fFeatures').classList.remove('error');
+  }
+  if (!coverEntry) {
+    $('eCover').textContent = 'Please add a home/cover image';
+    $('eCover').classList.add('visible');
+    ok = false;
+  } else {
+    $('eCover').textContent = '';
+    $('eCover').classList.remove('visible');
+  }
+  return ok;
+}
+
+function updateCharCounts() {
+  const sc = $('fShortDesc').value.length;
+  const dc = $('fDescription').value.length;
+  $('shortCount').textContent = sc;
+  $('descCount').textContent = dc;
+  $('shortCount').parentElement.className = 'char-counter' + (sc > MAX_SHORT_DESC_CHARS ? ' over' : '');
+  $('descCount').parentElement.className = 'char-counter' + (dc > 5000 ? ' over' : '');
+}
+$('fShortDesc').addEventListener('input', updateCharCounts);
+$('fDescription').addEventListener('input', updateCharCounts);
+
+function updateCategoryHint() {
+  const hint = $('categoryHint');
+  if ($('fCategory').value === 'Template') {
+    hint.textContent = 'Frontend only — UI design and pages, no backend or database.';
+    hint.style.display = 'block';
+  } else { hint.style.display = 'none'; }
+}
+$('fCategory').addEventListener('change', updateCategoryHint);
+
+function updateFeaturePreview() {
+  const raw = $('fFeatures').value;
+  const items = raw.split(',').map(s => s.trim()).filter(Boolean);
+  const seen = new Set();
+  const unique = [];
+  for (const item of items) {
+    const key = item.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); unique.push(item); }
+  }
+  const prev = $('featuresPreview');
+  prev.innerHTML = '';
+  if (unique.length > 0) {
+    const label = document.createElement('div');
+    label.textContent = 'Preview (' + unique.length + '):';
+    label.style.cssText = 'font-size:12px;font-weight:700;color:#64748B;margin-bottom:4px;';
+    prev.appendChild(label);
+    for (const item of unique) {
+      const chip = document.createElement('span');
+      chip.textContent = item;
+      chip.style.cssText = 'font-size:12px;padding:2px 10px;border-radius:20px;background:#EEF2FF;color:#4F46E5;font-weight:500;';
+      prev.appendChild(chip);
+    }
+  }
+}
+$('fFeatures').addEventListener('input', updateFeaturePreview);
+
+// ═══════════════════════════════════════════════════════════
+// Cover image handling (with drag-and-drop)
+// ═══════════════════════════════════════════════════════════
+function renderCoverSection() {
+  const zone = $('coverDropZone');
+  const ph = $('coverPlaceholder');
+  const pImg = $('coverPreviewImg');
+  const fi = $('coverFileInfo');
+  const ar = $('coverActionsRow');
+  const hint = $('coverHint');
+
+  if (!coverEntry) {
+    zone.className = 'image-drop-zone';
+    ph.style.display = 'block';
+    pImg.style.display = 'none';
+    fi.style.display = 'none';
+    ar.style.display = 'none';
+    hint.textContent = '';
+    return;
+  }
+
+  let thumbSrc = null;
+  if (coverEntry.localThumb) {
+    // localThumb is a Uint8Array (from processImage) — must wrap in Blob for createObjectURL
+    thumbSrc = URL.createObjectURL(new Blob([coverEntry.localThumb]));
+    pendingObjectUrls.add(thumbSrc);
+  } else if (coverEntry.thumbFileId) {
+    const cached = urlCache.get(coverEntry.thumbFileId);
+    if (cached) thumbSrc = cached;
+    else getCachedOrFetch(coverEntry.thumbFileId);
+  } else if (coverEntry.localFull) {
+    thumbSrc = URL.createObjectURL(new Blob([coverEntry.localFull]));
+    pendingObjectUrls.add(thumbSrc);
+  }
+
+  if (thumbSrc) {
+    pImg.src = thumbSrc;
+    pImg.style.display = 'block';
+    ph.style.display = 'none';
+  } else {
+    pImg.style.display = 'none';
+    ph.style.display = 'block';
+  }
+  zone.className = 'image-drop-zone has-image';
+  fi.textContent = coverEntry.fileName || 'Selected';
+  fi.style.display = 'block';
+  ar.style.display = 'flex';
+  hint.textContent = coverEntry.fileId
+    ? 'Saved in Telegram. Removing will exclude it from the next save (the file remains in Telegram).'
+    : '';
+}
+
+async function handleCoverFile(file) {
+  showProgress('Processing cover image...', 0);
+  try {
+    const bytes = await file.arrayBuffer();
+    const full = await resizeFull(bytes);
+    const thumb = await resizeThumb(bytes);
+    coverEntry = { localFull: full, localThumb: thumb, fileName: file.name };
+    renderCoverSection();
+    hideProgress();
+    $('eCover').textContent = '';
+    $('eCover').classList.remove('visible');
+  } catch (err) {
+    console.error('[handleCoverFile]', { name: file.name, type: file.type, size: file.size, error: err.name, message: err.message });
+    hideProgress();
+    $('eCover').textContent = err.message || 'Could not process the image. Please try again.';
+    $('eCover').classList.add('visible');
+  }
+}
+
+function pickCover() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/jpg,image/png,image/webp,image/*';
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (!file) return;
+    handleCoverFile(file);
+    // Reset so picking the same file again fires change
+    input.value = '';
+  });
+  input.click();
+}
+
+// ── Drag & drop for cover zone ──
+(function setupCoverDragDrop() {
+  const zone = $('coverDropZone');
+  let dragCounter = 0;
+
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter++;
+    zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragleave', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter--;
+    if (dragCounter <= 0) { dragCounter = 0; zone.classList.remove('drag-over'); }
+  });
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter = 0;
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+      $('eCover').textContent = 'Please drop a valid image file (JPG, PNG, or WebP).';
+      $('eCover').classList.add('visible');
+      return;
+    }
+    handleCoverFile(file);
+  });
+})();
+
+$('coverDropZone').addEventListener('click', pickCover);
+$('coverDropZone').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCover(); } });
+$('btnReplaceCover').addEventListener('click', pickCover);
+$('btnRemoveCover').addEventListener('click', () => { coverEntry = null; renderCoverSection(); });
+
+// ═══════════════════════════════════════════════════════════
+// Preview images handling (with drag-and-drop)
+// ═══════════════════════════════════════════════════════════
+function renderPreviewList() {
+  const container = $('previewList');
+  container.innerHTML = '';
+  for (let i = 0; i < previewEntries.length; i++) {
+    const entry = previewEntries[i];
+    const div = document.createElement('div');
+    div.className = 'preview-thumb';
+    div.setAttribute('role', 'listitem');
+
+    let thumbSrc = null;
+    if (entry.localThumb) {
+      thumbSrc = URL.createObjectURL(new Blob([entry.localThumb]));
+      pendingObjectUrls.add(thumbSrc);
+    } else if (entry.thumbFileId) {
+      const cached = urlCache.get(entry.thumbFileId);
+      if (cached) thumbSrc = cached;
+      else getCachedOrFetch(entry.thumbFileId);
+    }
+
+    if (thumbSrc) {
+      const img = document.createElement('img');
+      img.src = thumbSrc;
+      img.alt = 'Preview ' + (i + 1);
+      img.loading = 'lazy';
+      div.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.style.cssText = 'width:100%;height:100%;background:#E2E8F0;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#94A3B8;';
+      ph.textContent = '?';
+      div.appendChild(ph);
+    }
+
+    const rm = document.createElement('button');
+    rm.className = 'remove-btn';
+    rm.textContent = '✕';
+    rm.title = 'Remove';
+    rm.setAttribute('aria-label', 'Remove preview ' + (i + 1));
+    rm.addEventListener('click', () => removePreview(i));
+
+    const mv = document.createElement('div');
+    mv.className = 'move-btns';
+    const upBtn = document.createElement('button');
+    upBtn.textContent = '↑';
+    upBtn.title = 'Move up';
+    upBtn.setAttribute('aria-label', 'Move preview ' + (i + 1) + ' up');
+    upBtn.addEventListener('click', () => movePreview(i, i - 1));
+    const dnBtn = document.createElement('button');
+    dnBtn.textContent = '↓';
+    dnBtn.title = 'Move down';
+    dnBtn.setAttribute('aria-label', 'Move preview ' + (i + 1) + ' down');
+    dnBtn.addEventListener('click', () => movePreview(i, i + 1));
+    mv.appendChild(upBtn);
+    mv.appendChild(dnBtn);
+    div.appendChild(rm);
+    div.appendChild(mv);
+    container.appendChild(div);
+  }
+}
+
+async function processPreviewFiles(files) {
+  const remaining = MAX_PREVIEW_IMAGES - previewEntries.length;
+  if (remaining <= 0) {
+    alert('Maximum of ' + MAX_PREVIEW_IMAGES + ' preview images reached.');
+    return;
+  }
+  const toProcess = Array.from(files).slice(0, remaining);
+  if (files.length > remaining) {
+    // Notify user about extra files being ignored
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:12px;color:#D97706;margin-top:4px;';
+    note.textContent = (files.length - remaining) + ' extra image(s) ignored (max ' + MAX_PREVIEW_IMAGES + ').';
+    const existing = $('previewList').nextElementSibling;
+    if (existing && existing.className === 'form-hint') existing.remove();
+    $('previewList').after(note);
+    setTimeout(() => { if (note.parentNode) note.remove(); }, 4000);
+  }
+  showProgress('Processing ' + toProcess.length + ' preview image(s)...', 0);
+  const results = [];
+  for (let i = 0; i < toProcess.length; i++) {
+    const file = toProcess[i];
+    try {
+      const bytes = await file.arrayBuffer();
+      const full = await resizeFull(bytes);
+      const thumb = await resizeThumb(bytes);
+      results.push({ success: true, entry: { localFull: full, localThumb: thumb, fileName: file.name } });
+    } catch (err) {
+      console.error('[processPreviewFile]', { name: file.name, type: file.type, size: file.size, error: err.name, message: err.message });
+      results.push({ success: false, name: file.name, error: err.message || 'Unknown error' });
+    }
+  }
+  hideProgress();
+  // Add successful entries; report failures
+  let hadFailure = false;
+  for (const r of results) {
+    if (r.success) previewEntries.push(r.entry);
+    else { hadFailure = true; }
+  }
+  renderPreviewList();
+  if (hadFailure) {
+    const failNames = results.filter(r => !r.success).map(r => '"' + r.name + '"');
+    alert('Failed to process: ' + failNames.join(', ') + '. Other images were added successfully.');
+  }
+}
+
+function removePreview(i) { previewEntries.splice(i, 1); renderPreviewList(); }
+function movePreview(from, to) {
+  if (to < 0 || to >= previewEntries.length) return;
+  const [item] = previewEntries.splice(from, 1);
+  previewEntries.splice(to, 0, item);
+  renderPreviewList();
+}
+
+$('btnPickPreviews').addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/jpg,image/png,image/webp,image/*';
+  input.multiple = true;
+  input.addEventListener('change', () => {
+    if (input.files.length) { processPreviewFiles(input.files); input.value = ''; }
+  });
+  input.click();
+});
+
+// ── Drag & drop for preview list ──
+(function setupPreviewDragDrop() {
+  const list = $('previewList');
+  let dragCounter = 0;
+
+  list.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter++;
+    list.classList.add('drag-over');
+  });
+  list.addEventListener('dragleave', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter--;
+    if (dragCounter <= 0) { dragCounter = 0; list.classList.remove('drag-over'); }
+  });
+  list.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter = 0;
+    list.classList.remove('drag-over');
+    const files = e.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+    // Validate: all must be images
+    const invalid = Array.from(files).filter(f => !f.type.startsWith('image/') && !/\.(jpe?g|png|webp)$/i.test(f.name));
+    if (invalid.length > 0) {
+      alert('Some dropped files are not images and were ignored.');
+    }
+    const valid = Array.from(files).filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(f.name));
+    if (valid.length > 0) processPreviewFiles(valid);
+  });
+})();
+
+// ═══════════════════════════════════════════════════════════
+// ZIP handling (with drag-and-drop)
+// ═══════════════════════════════════════════════════════════
+function renderZipSection() {
+  const info = $('zipInfo');
+  const btn = $('btnPickZip');
+  if (!zipEntry) {
+    info.style.display = 'none';
+    btn.style.display = 'inline-flex';
+    return;
+  }
+  const isSaved = !!zipEntry.fileId;
+  const name = zipEntry.fileName || 'index.zip';
+  const size = zipEntry.size || (zipEntry.bytes ? zipEntry.bytes.byteLength : 0);
+  // Use textContent for all user-visible strings
+  info.textContent = 'Archive: ' + name + ' (' + formatBytes(size) + ')';
+  info.style.display = 'block';
+  btn.style.display = 'none';
+  // Remove old remove button if any
+  const oldBtn = $('btnRemoveZip');
+  if (oldBtn) oldBtn.remove();
+  const rmBtn = document.createElement('button');
+  rmBtn.id = 'btnRemoveZip';
+  rmBtn.className = 'zip-remove';
+  rmBtn.textContent = 'Remove';
+  rmBtn.type = 'button';
+  rmBtn.title = 'Remove archive';
+  rmBtn.setAttribute('aria-label', 'Remove archive');
+  rmBtn.addEventListener('click', () => {
+    if (isSaved && (editingProject?.published)) {
+      $('confirmZipText').textContent = 'Students will not be able to download this project without a ZIP. Remove the archive anyway?';
+      confirmZipRemove.classList.add('open');
+    } else {
+      zipEntry = null;
+      renderZipSection();
+    }
+  });
+  info.appendChild(rmBtn);
+}
+
+// ZIP remove confirmation handlers
+$('btnZipRemoveCancel').addEventListener('click', () => confirmZipRemove.classList.remove('open'));
+$('btnZipRemoveConfirm').addEventListener('click', () => {
+  confirmZipRemove.classList.remove('open');
+  zipEntry = null;
+  renderZipSection();
+});
+
+function pickZip() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.zip,application/zip';
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > MAX_ZIP_SIZE) {
+      $('eZip').textContent = 'File too large. Maximum size is 50 MB (' + formatBytes(file.size) + ')';
+      $('eZip').classList.add('visible');
+      input.value = '';
+      return;
+    }
+    file.arrayBuffer().then(bytes => {
+      zipEntry = { bytes: new Uint8Array(bytes), fileName: file.name, size: bytes.byteLength };
+      $('eZip').classList.remove('visible');
+      renderZipSection();
+    }).catch(err => {
+      console.error('[pickZip]', err);
+      $('eZip').textContent = 'Could not read the file. Please try again.';
+      $('eZip').classList.add('visible');
+    });
+    input.value = '';
+  });
+  input.click();
+}
+$('btnPickZip').addEventListener('click', pickZip);
+
+// ── Drag & drop for ZIP zone ──
+(function setupZipDragDrop() {
+  const zipInput = $('fZip');
+  const pickerBtn = $('btnPickZip');
+  // Attach a hidden input that also responds to drops on the parent form-group
+  const fg = $('zipInfo').closest('.form-group');
+  let dragCounter = 0;
+
+  fg.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter++;
+    fg.style.borderColor = 'var(--primary)';
+    fg.style.background = 'var(--primary-light)';
+  });
+  fg.addEventListener('dragleave', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter--;
+    if (dragCounter <= 0) { dragCounter = 0; fg.style.borderColor = ''; fg.style.background = ''; }
+  });
+  fg.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter = 0;
+    fg.style.borderColor = '';
+    fg.style.background = '';
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.zip') && file.type !== 'application/zip') {
+      $('eZip').textContent = 'Please drop a .zip file.';
+      $('eZip').classList.add('visible');
+      return;
+    }
+    if (file.size > MAX_ZIP_SIZE) {
+      $('eZip').textContent = 'File too large. Maximum size is 50 MB (' + formatBytes(file.size) + ')';
+      $('eZip').classList.add('visible');
+      return;
+    }
+    file.arrayBuffer().then(bytes => {
+      zipEntry = { bytes: new Uint8Array(bytes), fileName: file.name, size: bytes.byteLength };
+      $('eZip').classList.remove('visible');
+      renderZipSection();
+    }).catch(err => {
+      console.error('[zipDrop]', err);
+      $('eZip').textContent = 'Could not read the file. Please try again.';
+      $('eZip').classList.add('visible');
+    });
+  });
+})();
+
+// ═══════════════════════════════════════════════════════════
+// Global: prevent browser from opening dropped files outside zones
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('dragover', e => { e.preventDefault(); });
+document.addEventListener('drop', e => { e.preventDefault(); });
+
+// ═══════════════════════════════════════════════════════════
+// Progress panel
+// ═══════════════════════════════════════════════════════════
+function showProgress(step, pct, details) {
+  $('progressPanel').classList.add('visible');
+  $('progressStep').textContent = step;
+  $('progressFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  renderProgressDetails(details || []);
+}
+
+function renderProgressDetails(steps) {
+  const container = $('progressDetails');
+  container.innerHTML = '';
+  for (const d of steps) {
+    const row = document.createElement('div');
+    row.className = 'progress-detail-row';
+    const dot = document.createElement('span');
+    dot.className = 'progress-dot dot-' + (d.status || 'wait');
+    const txt = document.createElement('span');
+    txt.textContent = d.text || '';
+    row.appendChild(dot);
+    row.appendChild(txt);
+    if (d.status === 'fail' && d.retryAction) {
+      const btn = document.createElement('button');
+      btn.className = 'btn-progress-retry';
+      btn.textContent = 'Retry';
+      btn.addEventListener('click', d.retryAction);
+      row.appendChild(btn);
+    }
+    container.appendChild(row);
+  }
+}
+
+function hideProgress() {
+  setTimeout(() => $('progressPanel').classList.remove('visible'), 1200);
+}
+
+// ═══════════════════════════════════════════════════════════
+// Upload sequence
+// ═══════════════════════════════════════════════════════════
+async function finishSave(isNew, steps) {
+  showProgress('Saving to Firestore...', 95, steps);
+  await saveToFirestore(isNew);
+  steps.push({ status: 'done', text: 'Project saved successfully' });
+  renderProgressSteps(steps);
+  showProgress('Done!', 100, steps);
+  setTimeout(() => { closeEditor(); loadProjects(); }, 1000);
+}
+
+function renderProgressSteps(steps) {
+  renderProgressDetails(steps);
+  const total = steps.length;
+  const done = steps.filter(s => s.status === 'done').length;
+  const pct = total > 0 ? Math.round((done / total) * 95) : 0;
+  $('progressFill').style.width = pct + '%';
+}
+
+async function saveProject() {
+  if (!validateForm()) return;
+  const isNew = !editingProject;
+  const steps = [];
+
+  showProgress('Preparing uploads...', 0, []);
+
+  try {
+    // 1. Cover: full then thumb
+    showProgress('Uploading cover image (full resolution)...', 10, []);
+    let coverFullId = null, coverThumbId = null;
+
+    // Guard: ensure we have valid bytes to upload
+    if (!coverEntry || !coverEntry.localFull) {
+      throw new Error('No cover image selected. Please upload a cover image before saving.');
+    }
+
+    try {
+      coverFullId = await Promise.race([uploadImageBytes(coverEntry.localFull, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
+    } catch (err) { coverEntry._errFull = err.message; }
+    if (coverFullId) {
+      showProgress('Uploading cover thumbnail...', 30, [{ status: 'done', text: 'Cover full: uploaded' }]);
+      try {
+        coverThumbId = await Promise.race([uploadImageBytes(coverEntry.localThumb, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
+      } catch (err) { coverEntry._errThumb = err.message; }
+    }
+    if (!coverFullId || !coverThumbId) throw new Error('Cover image upload failed. ' + (coverEntry._errFull || coverEntry._errThumb || 'Check your connection and try again.'));
+    coverEntry.fileId = coverFullId;
+    coverEntry.thumbFileId = coverThumbId;
+    coverEntry.size = coverEntry.localFull.byteLength;
+    steps.push({ status: 'done', text: 'Cover: ' + (coverEntry.fileName || '') });
+    renderProgressSteps(steps);
+
+    // 2. Previews
+    for (let i = 0; i < previewEntries.length; i++) {
+      const entry = previewEntries[i];
+      showProgress('Uploading preview ' + (i + 1) + ' of ' + previewEntries.length + ' (full)...', 35 + Math.round(i * 30 / Math.max(1, previewEntries.length)), steps);
+      let fullId = null, thumbId = null;
+      try { fullId = await Promise.race([uploadImageBytes(entry.localFull, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+      catch (err) { entry._errFull = err.message; }
+      if (fullId) {
+        try { thumbId = await Promise.race([uploadImageBytes(entry.localThumb, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+        catch (err) { entry._errThumb = err.message; }
+      }
+      if (!fullId || !thumbId) throw new Error('Preview "' + (entry.fileName || '') + '" upload failed.');
+      entry.fileId = fullId;
+      entry.thumbFileId = thumbId;
+      entry.size = entry.localFull.byteLength;
+      steps.push({ status: 'done', text: 'Preview ' + (i + 1) + ': ' + (entry.fileName || '') });
+      renderProgressSteps(steps);
+    }
+
+    // 3. ZIP archive (optional)
+    if (zipEntry && !zipEntry.fileId) {
+      showProgress('Uploading project archive (ZIP)...', 85, steps);
+      try {
+        zipEntry.fileId = await Promise.race([uploadZipFn(zipEntry.bytes, zipEntry.fileName), timeoutPromise(ZIP_TIMEOUT_MS)]);
+      } catch (err) {
+        zipEntry._err = err.message;
+        steps.push({ status: 'fail', text: 'Archive: ' + err.message, retryAction: async () => {
+          try {
+            zipEntry.fileId = await Promise.race([uploadZipFn(zipEntry.bytes, zipEntry.fileName), timeoutPromise(ZIP_TIMEOUT_MS)]);
+            zipEntry.size = zipEntry.bytes.byteLength;
+            zipEntry.fileName = zipEntry.fileName || 'index.zip';
+            steps.pop();
+            steps.push({ status: 'done', text: 'Archive: ' + (zipEntry.fileName || 'index.zip') });
+            renderProgressSteps(steps);
+            await finishSave(isNew, steps);
+          } catch (e) {
+            hideProgress();
+            alert('Archive upload failed after retry: ' + e.message);
+          }
+        }});
+        renderProgressSteps(steps);
+        throw new Error('Archive upload failed: ' + err.message);
+      }
+      zipEntry.size = zipEntry.bytes.byteLength;
+      zipEntry.fileName = zipEntry.fileName || 'index.zip';
+      steps.push({ status: 'done', text: 'Archive: ' + zipEntry.fileName });
+      renderProgressSteps(steps);
+    }
+
+    await finishSave(isNew, steps);
+  } catch (err) {
+    hideProgress();
+    console.error('[saveProject FAILED]', err);
+    // Show the full error chain in the alert so the user sees the real cause
+    const detail = err?.details || err?.message || String(err);
+    alert('Save failed:\n\n' + detail + '\n\nCheck the browser DevTools Console (F12) for detailed logs.');
+  }
+}
+
+$('btnSave').addEventListener('click', saveProject);
+
+// ═══════════════════════════════════════════════════════════
+// Firestore persistence — mirrors Dart's toFirestore exactly
+// ═══════════════════════════════════════════════════════════
+async function saveToFirestore(isNew) {
+  const now = new Date();
+  const ts = firebase.firestore.Timestamp.fromDate(now);
+
+  const coverImg = {
+    fileId: coverEntry.fileId,
+    thumbFileId: coverEntry.thumbFileId,
+    fileName: coverEntry.fileName,
+    size: coverEntry.size,
+  };
+  const previewImgs = previewEntries.map(e => ({
+    fileId: e.fileId,
+    thumbFileId: e.thumbFileId,
+    fileName: e.fileName,
+    size: e.size,
+  }));
+  // Legacy mirror: cover first, then previews (same as Dart's Project.legacyImageMirror)
+  const images = [coverImg, ...previewImgs].map(i => ({ fileId: i.fileId, thumbFileId: i.thumbFileId, fileName: i.fileName, size: i.size }));
+
+  // Features: split, trim, case-insensitive deduplicate (same as Dart fold)
+  const featuresRaw = $('fFeatures').value;
+  const features = featuresRaw.split(',').map(s => s.trim()).filter(Boolean);
+  const seen = new Set();
+  const uniqueFeatures = [];
+  for (const f of features) {
+    const key = f.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); uniqueFeatures.push(f); }
+  }
+
+  const technologies = $('fTechnologies').value.split(',').map(s => s.trim()).filter(Boolean);
+  const demoVideoUrl = $('fDemoVideo').value.trim();
+  const demoVideo = demoVideoUrl ? { type: 'link', url: demoVideoUrl } : null;
+
+  // Archive — same rule: omit key when absent on create, delete key on edit when removed
+  // matches Dart's `if (archive != null) 'archive': ...` and FieldValue.delete() pattern
+  let archiveData = null;
+  if (zipEntry?.fileId) {
+    archiveData = { fileId: zipEntry.fileId, fileName: zipEntry.fileName || 'index.zip', size: zipEntry.size, mime: 'application/zip' };
+  }
+
+  const docData = {
+    title: $('fTitle').value.trim(),
+    shortDescription: $('fShortDesc').value.trim(),
+    description: $('fDescription').value.trim(),
+    category: $('fCategory').value,
+    projectType: $('fType').value,
+    price: parseInt($('fPrice').value.trim(), 10),
+    websiteUrl: $('fWebsite').value.trim(),
+    features: uniqueFeatures,
+    technologies: technologies,
+    images: images,
+    homeImage: { ...coverImg },
+    previewImages: previewImgs,
+    hasExplicitPreviews: true,
+    demoVideo: demoVideo,
+    available: $('fAvailable').checked,
+    published: $('fPublished').checked,
+    createdBy: currentUser.uid,
+    createdAt: isNew ? ts : (editingProject.createdAt || ts),
+    updatedAt: ts,
+  };
+
+  if (archiveData) {
+    docData.archive = archiveData;
+  } else if (!isNew && editingProject) {
+    // On edit, explicitly delete the archive field if it previously existed
+    // This ensures a removed ZIP is really gone from Firestore (merge semantics)
+    docData.archive = firebase.firestore.FieldValue.delete();
+  }
+
+  if (isNew) {
+    await db.collection('projects').add(docData);
+  } else {
+    // Merge write: preserves any unknown fields on the existing document
+    await db.collection('projects').doc(editingProject.id).update(docData);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Dry run
+// ═══════════════════════════════════════════════════════════
+function dryRun() {
+  if (!validateForm()) { alert('Please fix form errors first.'); return; }
+  const now = new Date();
+  const ts = firebase.firestore.Timestamp.fromDate(now);
+  const isNew = !editingProject;
+
+  const coverImg = coverEntry.fileId
+    ? { fileId: coverEntry.fileId, thumbFileId: coverEntry.thumbFileId, fileName: coverEntry.fileName, size: coverEntry.size }
+    : { __pending__: true, fileName: coverEntry.fileName, fullSize: coverEntry.localFull?.byteLength, thumbSize: coverEntry.localThumb?.byteLength };
+
+  const previewImgs = previewEntries.map(e => e.fileId
+    ? { fileId: e.fileId, thumbFileId: e.thumbFileId, fileName: e.fileName, size: e.size }
+    : { __pending__: true, fileName: e.fileName, fullSize: e.localFull?.byteLength, thumbSize: e.localThumb?.byteLength });
+
+  const images = [coverImg, ...previewImgs];
+  const featuresRaw = $('fFeatures').value;
+  const seen = new Set();
+  const uniqueFeatures = [];
+  for (const f of featuresRaw.split(',').map(s => s.trim()).filter(Boolean)) {
+    const key = f.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); uniqueFeatures.push(f); }
+  }
+  const technologies = $('fTechnologies').value.split(',').map(s => s.trim()).filter(Boolean);
+  const demoVideoUrl = $('fDemoVideo').value.trim();
+  const demoVideo = demoVideoUrl ? { type: 'link', url: demoVideoUrl } : null;
+  let archiveData = null;
+  if (zipEntry?.fileId) {
+    archiveData = { fileId: zipEntry.fileId, fileName: zipEntry.fileName || 'index.zip', size: zipEntry.size, mime: 'application/zip' };
+  }
+
+  const docData = {
+    title: $('fTitle').value.trim(),
+    shortDescription: $('fShortDesc').value.trim(),
+    description: $('fDescription').value.trim(),
+    category: $('fCategory').value,
+    projectType: $('fType').value,
+    price: parseInt($('fPrice').value.trim(), 10),
+    websiteUrl: $('fWebsite').value.trim(),
+    features: uniqueFeatures,
+    technologies,
+    images,
+    homeImage: { ...coverImg },
+    previewImages: previewImgs,
+    hasExplicitPreviews: true,
+    demoVideo,
+    available: $('fAvailable').checked,
+    published: $('fPublished').checked,
+    createdBy: currentUser.uid,
+    createdAt: isNew ? ts : editingProject.createdAt,
+    updatedAt: ts,
+  };
+  if (archiveData) docData.archive = archiveData;
+  else if (!isNew && editingProject) docData.archive = { __delete__: true }; // signals delete in dry-run view
+
+  $('dryrunPre').textContent = JSON.stringify(docData, null, 2);
+  dryrunOverlay.classList.add('open');
+}
+$('btnDryRun').addEventListener('click', dryRun);
+$('btnCloseDryrun').addEventListener('click', () => dryrunOverlay.classList.remove('open'));
+
+// ═══════════════════════════════════════════════════════════
+// Delete confirmation
+// ═══════════════════════════════════════════════════════════
+$('btnConfirmCancel').addEventListener('click', () => { deletingProjectId = null; confirmDelete.classList.remove('open'); });
+$('btnConfirmDelete').addEventListener('click', async () => {
+  if (!deletingProjectId) return;
+  confirmDelete.classList.remove('open');
+  try {
+    await db.collection('projects').doc(deletingProjectId).delete();
+    allProjects = allProjects.filter(p => p.id !== deletingProjectId);
+    renderProjects();
+  } catch (err) { alert('Delete failed: ' + err.message); }
+  deletingProjectId = null;
+});
+
+// ═══════════════════════════════════════════════════════════
+// Self-test (?selftest=1): generate images, run through pipeline, report
+// ═══════════════════════════════════════════════════════════
+function runSelfTest() {
+  const results = [];
+
+  function addResult(name, pass, detail) {
+    results.push({ name, pass, detail });
+  }
+
+  // Test 1: Generate a red JPEG (200×150) via canvas and run through pipeline
+  (async () => {
+    const tests = [];
+
+    // Create a canvas-generated JPEG
+    const c1 = document.createElement('canvas');
+    c1.width = 200; c1.height = 150;
+    const ctx1 = c1.getContext('2d');
+    ctx1.fillStyle = '#FF0000';
+    ctx1.fillRect(0, 0, 200, 150);
+    const jpegBlob = await new Promise(r => c1.toBlob(r, 'image/jpeg', 0.9));
+    const jpegBuf = await jpegBlob.arrayBuffer();
+    tests.push({ name: 'JPEG (generated 200×150)', bytes: jpegBuf, mime: 'image/jpeg' });
+
+    // Create a canvas-generated PNG
+    const c2 = document.createElement('canvas');
+    c2.width = 100; c2.height = 100;
+    const ctx2 = c2.getContext('2d');
+    ctx2.fillStyle = '#00FF00';
+    ctx2.fillRect(0, 0, 100, 100);
+    const pngBlob = await new Promise(r => c2.toBlob(r, 'image/png'));
+    const pngBuf = await pngBlob.arrayBuffer();
+    tests.push({ name: 'PNG (generated 100×100)', bytes: pngBuf, mime: 'image/png' });
+
+    // Create a WebP via canvas (Chrome supports toBlob('image/webp'))
+    let webpBuf = null;
+    try {
+      const c3 = document.createElement('canvas');
+      c3.width = 80; c3.height = 80;
+      const ctx3 = c3.getContext('2d');
+      ctx3.fillStyle = '#0000FF';
+      ctx3.fillRect(0, 0, 80, 80);
+      const wb = await new Promise(r => c3.toBlob(r, 'image/webp'));
+      if (wb) webpBuf = await wb.arrayBuffer();
+    } catch (_) { /* WebP not supported in this browser */ }
+    if (webpBuf) tests.push({ name: 'WebP (generated 80×80)', bytes: webpBuf, mime: 'image/webp' });
+    else tests.push({ name: 'WebP (generated 80×80)', bytes: null, mime: 'image/webp' });
+
+    // Large image test (4000×3000 — must still fit within IMG_MAX_DIMENSION=8000)
+    const c4 = document.createElement('canvas');
+    c4.width = 4000; c4.height = 3000;
+    const ctx4 = c4.getContext('2d');
+    const grad = ctx4.createLinearGradient(0, 0, 4000, 3000);
+    grad.addColorStop(0, '#4F46E5');
+    grad.addColorStop(1, '#EC4899');
+    ctx4.fillStyle = grad;
+    ctx4.fillRect(0, 0, 4000, 3000);
+    const bigBlob = await new Promise(r => c4.toBlob(r, 'image/jpeg', 0.85));
+    const bigBuf = await bigBlob.arrayBuffer();
+    tests.push({ name: 'Large JPEG (4000×3000)', bytes: bigBuf, mime: 'image/jpeg' });
+
+    // Run each through processImage (full and thumb)
+    for (const t of tests) {
+      if (!t.bytes) {
+        addResult(t.name + ' — decode', false, 'Browser does not support WebP export');
+        continue;
+      }
+      try {
+        const full = await resizeFull(t.bytes);
+        const thumb = await resizeThumb(t.bytes);
+        addResult(t.name + ' — full resize', true, 'output size: ' + formatBytes(full.byteLength));
+        addResult(t.name + ' — thumb resize', true, 'output size: ' + formatBytes(thumb.byteLength));
+      } catch (err) {
+        addResult(t.name + ' — pipeline', false, err.message);
+      }
+    }
+
+    // Corrupted bytes test
+    try {
+      await processImage(new Uint8Array([0x00, 0x01, 0x02, 0x03]).buffer, 400, 400, 80);
+      addResult('Corrupted bytes', false, 'Should have thrown');
+    } catch (err) {
+      addResult('Corrupted bytes', true, 'Correctly rejected: ' + err.message);
+    }
+
+    // Show results
+    const div = document.createElement('div');
+    div.className = 'selftest-section';
+    div.innerHTML = '<h2>Self-test Results</h2>';
+    let passCount = 0, failCount = 0;
+    for (const r of results) {
+      if (r.pass) passCount++; else failCount++;
+      const row = document.createElement('div');
+      row.className = 'selftest-result ' + (r.pass ? 'selftest-pass' : 'selftest-fail');
+      row.textContent = (r.pass ? '✅ PASS' : '❌ FAIL') + ' — ' + r.name + (r.detail ? ': ' + r.detail : '');
+      div.appendChild(row);
+    }
+    const summary = document.createElement('div');
+    summary.className = 'selftest-result ' + (failCount === 0 ? 'selftest-pass' : 'selftest-fail');
+    summary.textContent = 'Total: ' + results.length + ' tests — ' + passCount + ' passed, ' + failCount + ' failed';
+    div.appendChild(summary);
+    document.body.prepend(div);
+  })();
+}
+if (new URLSearchParams(window.location.search).get('selftest') === '1') {
+  runSelfTest();
+}
+
+// ═══════════════════════════════════════════════════════════
+// URL param: ?dry=1 shows banner
+// ═══════════════════════════════════════════════════════════
+if (new URLSearchParams(window.location.search).get('dry') === '1') {
+  const banner = document.createElement('div');
+  banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#FEF3C7;border-bottom:1px solid #FCD34D;padding:8px;text-align:center;font-size:13px;z-index:999;';
+  banner.textContent = 'Dry-run mode: the "Preview data" button shows what would be written without uploading or saving.';
+  document.body.prepend(banner);
+}
+</script>
+</body>
+</html>
