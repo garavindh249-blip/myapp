@@ -682,15 +682,6 @@ void main() {
     });
 
     testWidgets('filter sheet fits at 360x640 without scrolling', (tester) async {
-      final projects = List.generate(10, (i) => Project(
-        id: 'p$i', title: 'Project $i', shortDescription: 'Desc', description: 'Full desc',
-        category: 'Web Project', projectType: 'School Project', price: 100 + i * 50,
-        websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
-        previewImages: [], demoVideo: null, archive: null, available: true, published: true,
-        isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
-        hasExplicitPreviews: false,
-      ));
-
       await pumpResponsive(
         tester,
         child: const ExploreHub(),
