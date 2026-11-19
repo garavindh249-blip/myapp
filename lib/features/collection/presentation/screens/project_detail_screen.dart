@@ -120,7 +120,6 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
     required VoidCallback onPressed,
     Color? color,
     Color? backgroundColor,
-    String? tooltip,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(

@@ -8,6 +8,8 @@ import 'package:myapp/features/auth/auth_controller.dart';
 import 'package:myapp/features/chat/models/chat_summary.dart';
 import 'package:myapp/features/chat/providers/chat_providers.dart';
 import 'package:myapp/features/collection/models/project.dart';
+import 'package:myapp/features/collection/presentation/widgets/collection_cat_chips.dart';
+import 'package:myapp/features/collection/presentation/widgets/collection_grid.dart';
 import 'package:myapp/features/collection/providers/collection_providers.dart'
     hide authStateProvider;
 import 'package:myapp/features/home/explore_hub.dart';
@@ -26,7 +28,6 @@ import 'package:myapp/features/request/models/project_request.dart';
 import 'package:myapp/features/request/presentation/widgets/project_request_form.dart';
 import 'package:myapp/features/request/providers/request_providers.dart';
 import 'package:myapp/features/request/request_hub.dart';
-import 'package:myapp/shared/widgets/hub_tab_bar.dart';
 
 import 'helpers/responsive_matrix.dart';
 
@@ -297,16 +298,10 @@ void main() {
     testWidgets('ExploreHub header visible at 360dp and 1.5x text', (
       tester,
     ) async {
-      // Phase 3 proof: the Explore header (title, bell, and all three hub
-      // segments) must render on a 360dp phone at 1.5x text scale. The old bug
-      // was a blank ~110px header caused by Expanded inside a horizontal
-      // scroll view.
-      //
-      // Flutter's test font (Ahem) makes every glyph a square, so the three
-      // labels are far wider here than with the real font; the spec says the
-      // tab bar may scroll when they do not fit, so this test proves the
-      // segments are rendered (not collapsed) and that the last one can be
-      // scrolled into view.
+      // Phase A proof: the Explore screen (title, actions, search, filter,
+      // category chips) must render on a 360dp phone at 1.5x text scale.
+      // The first row of project cards must start within about 250dp from
+      // the top (AppBar + one search row + one chips row).
       for (final brightness in [Brightness.light, Brightness.dark]) {
         await pumpResponsive(
           tester,
@@ -330,41 +325,37 @@ void main() {
         expect(bellRect.height, greaterThan(0));
         expect(bellRect.right, lessThanOrEqualTo(viewport.width + 0.5));
 
-        final tabBar = find.byType(HubTabBar);
-        final tabBarRect = tester.getRect(tabBar);
-        debugPrint('[$brightness] HubTabBar rect=$tabBarRect');
-        expect(tabBarRect.height, HubTabBar.height);
-        expect(tabBarRect.top, greaterThan(titleRect.bottom));
-        expect(tabBarRect.bottom, lessThan(viewport.height));
-
-        for (final label in ['All Projects', 'Saved', 'Purchased']) {
-          final finder = find.text(label);
-          expect(finder, findsOneWidget, reason: '$label should exist');
-          final rect = tester.getRect(finder);
-          debugPrint('[$brightness] $label rect=$rect');
-          expect(
-            rect.height,
-            greaterThan(0),
-            reason: '$label should have a real height, not a collapsed header',
-          );
-        }
-
-        // If the segments do not fit, the bar is a horizontal scroll and the
-        // last segment must become reachable.
-        final scroller = find.descendant(
-          of: tabBar,
-          matching: find.byType(SingleChildScrollView),
+        // Saved bookmark icon should be visible in the app bar actions
+        final appBar = find.byType(AppBar);
+        expect(appBar, findsOneWidget);
+        final bookmarkIcon = find.descendant(
+          of: appBar,
+          matching: find.byIcon(Icons.bookmark_border),
         );
-        if (scroller.evaluate().isNotEmpty) {
-          await tester.drag(scroller, const Offset(-500, 0));
-          await tester.pumpAndSettle();
-          final purchasedRect = tester.getRect(find.text('Purchased'));
-          debugPrint('[$brightness] Purchased after scroll=$purchasedRect');
-          expect(
-            purchasedRect.left,
-            lessThan(viewport.width),
-            reason: 'Purchased should scroll into view',
-          );
+        expect(bookmarkIcon, findsOneWidget, reason: 'Saved icon should exist in app bar');
+
+        // Purchases shopping bag icon should be visible in app bar actions
+        final purchasesIcon = find.descendant(
+          of: appBar,
+          matching: find.byIcon(Icons.shopping_bag_outlined),
+        );
+        expect(purchasesIcon, findsOneWidget, reason: 'Purchases icon should exist in app bar');
+
+        // Filter button should be visible
+        final filterButton = find.byIcon(Icons.tune);
+        expect(filterButton, findsOneWidget, reason: 'Filter button should exist');
+
+        // Category chips row should be visible
+        final catChips = find.byType(CollectionCatChips);
+        expect(catChips, findsOneWidget, reason: 'Category chips should exist');
+
+        // Verify first card row starts within ~250dp from top
+        final cardGrid = find.byType(CollectionGrid);
+        if (cardGrid.evaluate().isNotEmpty) {
+          final gridTop = tester.getTopLeft(cardGrid).dy;
+          debugPrint('[$brightness] CollectionGrid top=$gridTop');
+          expect(gridTop, lessThan(250.0),
+              reason: 'First card row should start within 250dp at 360dp width');
         }
       }
     });

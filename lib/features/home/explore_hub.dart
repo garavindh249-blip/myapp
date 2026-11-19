@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../constants/project_constants.dart';
-import '../../core/theme/app_theme.dart';
 import '../collection/collection_tab.dart';
 import '../collection/presentation/widgets/collection_cat_chips.dart';
-import '../collection/presentation/widgets/collection_grid.dart';
 import '../collection/presentation/widgets/owner_upload_button.dart';
 import '../collection/providers/collection_providers.dart';
 import '../notifications/presentation/widgets/notification_bell.dart';
@@ -61,21 +59,10 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   Widget build(BuildContext context) {
     final isOwner = ref.watch(ownerStatusProvider);
     final scheme = Theme.of(context).colorScheme;
-    final activeCount = ref.watch(selectedCategoryProvider) != null ||
-            ref.watch(projectPriceRangeProvider) != null ||
-            ref.watch(selectedTechnologiesProvider).isNotEmpty ||
-            ref.watch(onlyAvailableProvider) ||
-            ref.watch(projectSortOptionProvider) != ProjectSortOption.newest
-        ? 1
-        : 0; // or exact count
     final filterCount = _getActiveFilterCount();
     final filteredAsync = ref.watch(filteredProjectsProvider);
     final category = ref.watch(selectedCategoryProvider);
     final searchQuery = ref.watch(searchQueryProvider);
-    final priceRange = ref.watch(projectPriceRangeProvider);
-    final techSet = ref.watch(selectedTechnologiesProvider);
-    final onlyAvailable = ref.watch(onlyAvailableProvider);
-    final sortOption = ref.watch(projectSortOptionProvider);
 
     final projectCount = filteredAsync.valueOrNull?.length ?? 0;
 

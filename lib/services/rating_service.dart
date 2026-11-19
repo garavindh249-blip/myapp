@@ -28,10 +28,6 @@ class RatingService {
   // 90 days in milliseconds
   static const _cooldownMs = 90 * 24 * 60 * 60 * 1000;
 
-  // Minimum delays
-  static const _minDelayMsRequest = 10 * 60 * 1000; // 10 minutes
-  static const _minDelayMsPurchase = 15 * 60 * 1000; // 15 minutes
-
   // ------------------------------------------------------------
   // SharedPreferences instance
   // ------------------------------------------------------------
@@ -220,7 +216,6 @@ class RatingService {
   /// Adds an ID to the list with a TTL-based expiration.
   /// IDs older than [ttlMs] are purged.
   List<String> _addIdWithTTL(List<String> existing, String newId, int ttlMs) {
-    final now = DateTime.now().millisecondsSinceEpoch;
     // Parse existing IDs and keep only those within the TTL
     final filtered = <String>[];
     for (final id in existing) {
