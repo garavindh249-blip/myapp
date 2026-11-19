@@ -1862,21 +1862,30 @@ async function saveProject() {
     steps.push({ status: 'done', text: 'Cover: ' + (coverEntry.fileName || '') });
     renderProgressSteps(steps);
 
-    // 2. Previews
+    // 2. Previews (only re-upload if new bytes were provided)
     for (let i = 0; i < previewEntries.length; i++) {
       const entry = previewEntries[i];
+      if (!entry.localFull && !entry.fileId) continue; // Skip entries without valid image data
       showProgress('Uploading preview ' + (i + 1) + ' of ' + previewEntries.length + ' (full)...', 35 + Math.round(i * 30 / Math.max(1, previewEntries.length)), steps);
       let fullId = null, thumbId = null;
-      try { fullId = await Promise.race([uploadImageBytes(entry.localFull, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
-      catch (err) { entry._errFull = err.message; }
+      if (entry.localFull) {
+        try { fullId = await Promise.race([uploadImageBytes(entry.localFull, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+        catch (err) { entry._errFull = err.message; }
+      } else {
+        fullId = entry.fileId;
+      }
       if (fullId) {
-        try { thumbId = await Promise.race([uploadImageBytes(entry.localThumb, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
-        catch (err) { entry._errThumb = err.message; }
+        if (entry.localThumb) {
+          try { thumbId = await Promise.race([uploadImageBytes(entry.localThumb, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+          catch (err) { entry._errThumb = err.message; }
+        } else {
+          thumbId = entry.thumbFileId || entry.fileId;
+        }
       }
       if (!fullId || !thumbId) throw new Error('Preview "' + (entry.fileName || '') + '" upload failed.');
       entry.fileId = fullId;
       entry.thumbFileId = thumbId;
-      entry.size = entry.localFull.byteLength;
+      entry.size = entry.localFull ? entry.localFull.byteLength : entry.size;
       steps.push({ status: 'done', text: 'Preview ' + (i + 1) + ': ' + (entry.fileName || '') });
       renderProgressSteps(steps);
     }
