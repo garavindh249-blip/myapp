@@ -40,9 +40,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     int count = 0;
     if (ref.read(selectedCategoryProvider) != null) count++;
     if (ref.read(projectPriceRangeProvider) != null) count++;
-    count += ref.read(selectedTechnologiesProvider).length;
     if (ref.read(onlyAvailableProvider)) count++;
-    if (ref.read(projectSortOptionProvider) != ProjectSortOption.newest) count++;
     return count;
   }
 
@@ -55,6 +53,54 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     );
   }
 
+  void _showSortMenu(BuildContext context, ColorScheme scheme) {
+    final currentSort = ref.read(projectSortOptionProvider);
+    showMenu(
+      context: context,
+      color: scheme.surface,
+      constraints: const BoxConstraints(minWidth: 200),
+      items: [
+        _buildSortMenuItem('Newest', ProjectSortOption.newest, currentSort, scheme),
+        _buildSortMenuItem('Price: Low to High', ProjectSortOption.priceLowToHigh, currentSort, scheme),
+        _buildSortMenuItem('Price: High to Low', ProjectSortOption.priceHighToLow, currentSort, scheme),
+      ],
+    ).then((value) {
+      if (value != null) {
+        ref.read(projectSortOptionProvider.notifier).state = value;
+      }
+    });
+  }
+
+  PopupMenuItem<ProjectSortOption> _buildSortMenuItem(
+    String label,
+    ProjectSortOption option,
+    ProjectSortOption current,
+    ColorScheme scheme,
+  ) {
+    return PopupMenuItem<ProjectSortOption>(
+      value: option,
+      child: Row(
+        children: [
+          if (option == current)
+            Icon(Icons.check, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
+  String _sortLabel(ProjectSortOption option) {
+    switch (option) {
+      case ProjectSortOption.newest:
+        return 'Newest';
+      case ProjectSortOption.priceLowToHigh:
+        return 'Price ↑';
+      case ProjectSortOption.priceHighToLow:
+        return 'Price ↓';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOwner = ref.watch(ownerStatusProvider);
@@ -63,6 +109,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     final filteredAsync = ref.watch(filteredProjectsProvider);
     final category = ref.watch(selectedCategoryProvider);
     final searchQuery = ref.watch(searchQueryProvider);
+    final sortOption = ref.watch(projectSortOptionProvider);
 
     final projectCount = filteredAsync.valueOrNull?.length ?? 0;
 
@@ -162,7 +209,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
           const SizedBox(height: 12),
           CollectionCatChips(),
           const SizedBox(height: 8),
-          // N projects line + active filter chips + Clear all
+          // N projects line + active filter chips + Clear all + Sort control
           if (filterCount > 0 || searchQuery.isNotEmpty || category != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -177,13 +224,34 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
                     ),
                   ),
                   const Spacer(),
+                  // Sort control on the right side
+                  InkWell(
+                    onTap: () => _showSortMenu(context, scheme),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Sort: ${_sortLabel(sortOption)}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const Icon(Icons.arrow_drop_down, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: () {
                       _searchController.clear();
                       ref.read(searchQueryProvider.notifier).state = '';
                       ref.read(selectedCategoryProvider.notifier).state = null;
                       ref.read(projectPriceRangeProvider.notifier).state = null;
-                      ref.read(selectedTechnologiesProvider.notifier).state = {};
                       ref.read(onlyAvailableProvider.notifier).state = false;
                       ref.read(projectSortOptionProvider.notifier).state = ProjectSortOption.newest;
                     },
@@ -210,29 +278,25 @@ class _FilterBottomSheet extends ConsumerStatefulWidget {
 }
 
 class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
-  late ProjectSortOption _sort;
   late RangeValues? _priceRange;
-  late Set<String> _techs;
   late bool _onlyAvailable;
+  late String? _selectedBucketLabel;
 
   @override
   void initState() {
     super.initState();
-    _sort = ref.read(projectSortOptionProvider);
     final bounds = ref.read(projectPriceBoundsProvider);
     _priceRange = ref.read(projectPriceRangeProvider) ?? RangeValues(bounds.$1, bounds.$2);
-    _techs = Set.from(ref.read(selectedTechnologiesProvider));
     _onlyAvailable = ref.read(onlyAvailableProvider);
+    _selectedBucketLabel = null;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bounds = ref.watch(projectPriceBoundsProvider);
-    final availableTechs = ref.watch(availableTechnologiesProvider);
-    final currentRange = _priceRange ?? RangeValues(bounds.$1, bounds.$2);
+    final buckets = ref.watch(priceBucketsProvider);
 
-    // Compute preview count based on temporary state
+    // Compute preview count based on current state
     final visibleAsync = ref.watch(visibleProjectsProvider);
     final category = ref.watch(selectedCategoryProvider);
     final query = ref.watch(searchQueryProvider).trim().toLowerCase();
@@ -248,13 +312,11 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
             p.title.toLowerCase().contains(query) ||
             p.category.toLowerCase().contains(query) ||
             p.projectType.toLowerCase().contains(query) ||
-            p.shortDescription.toLowerCase().contains(query)).toList();
+            p.shortDescription.toLowerCase().contains(query) ||
+            p.technologies.any((t) => t.toLowerCase().contains(query))).toList();
       }
       if (_priceRange != null) {
         r = r.where((p) => p.price >= _priceRange!.start && p.price <= _priceRange!.end).toList();
-      }
-      if (_techs.isNotEmpty) {
-        r = r.where((p) => p.technologies.any((t) => _techs.contains(t.trim()))).toList();
       }
       if (_onlyAvailable) {
         r = r.where((p) => p.available).toList();
@@ -262,147 +324,186 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
       return r.length;
     }).valueOrNull ?? 0;
 
+    // Filter out empty buckets
+    final nonEmptyBuckets = buckets.where((bucket) {
+      final label = bucket.$1;
+      // Label format: "Under ₹X (N)" or "₹X - ₹Y (N)" or "₹X & above (N)"
+      final match = RegExp(r'\((\d+)\)$').firstMatch(label);
+      final count = int.tryParse(match?.group(1) ?? '0') ?? 0;
+      return count > 0;
+    }).toList();
+
+    // Hide price section if fewer than 2 non-empty buckets
+    final showPriceSection = nonEmptyBuckets.length >= 2;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'Filter & Sort',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const Divider(),
-            const SizedBox(height: 8),
-            // Sort by
-            Text('Sort by', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Newest'),
-                  selected: _sort == ProjectSortOption.newest,
-                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.newest),
-                ),
-                ChoiceChip(
-                  label: const Text('Price: Low to High'),
-                  selected: _sort == ProjectSortOption.priceLowToHigh,
-                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.priceLowToHigh),
-                ),
-                ChoiceChip(
-                  label: const Text('Price: High to Low'),
-                  selected: _sort == ProjectSortOption.priceHighToLow,
-                  onSelected: (selected) => setState(() => _sort = ProjectSortOption.priceHighToLow),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Price range
-            Text('Price Range: ₹${currentRange.start.round()} - ₹${currentRange.end.round()}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-            RangeSlider(
-              values: currentRange,
-              min: bounds.$1,
-              max: bounds.$2 > bounds.$1 ? bounds.$2 : bounds.$1 + 100,
-              divisions: 20,
-              labels: RangeLabels(
-                '₹${currentRange.start.round()}',
-                '₹${currentRange.end.round()}',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Title row
+              Row(
+                children: [
+                  Text(
+                    'Filters',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
-              onChanged: (values) => setState(() => _priceRange = values),
-            ),
-            Wrap(
-              spacing: 8,
-              children: pricePresets.map((preset) {
-                return ActionChip(
-                  label: Text(preset.label),
-                  onPressed: () {
-                    setState(() {
-                      _priceRange = RangeValues(preset.min, preset.max);
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            // Technology
-            if (availableTechs.isNotEmpty) ...[
-              Text('Technologies (Match any)',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: availableTechs.map((tech) {
-                  final selected = _techs.contains(tech);
-                  return FilterChip(
-                    label: Text(tech),
-                    selected: selected,
-                    onSelected: (val) {
-                      setState(() {
-                        if (val) {
-                          _techs.add(tech);
-                        } else {
-                          _techs.remove(tech);
-                        }
-                      });
-                    },
-                  );
-                }).toList(),
+              const Divider(),
+              const SizedBox(height: 12),
+              // Price section (when shown)
+              if (showPriceSection) ...[
+                Text('Price', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    // Any price chip
+                    InkWell(
+                      onTap: () => setState(() => _selectedBucketLabel = null),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: _selectedBucketLabel == null ? scheme.primary : scheme.outline),
+                          borderRadius: BorderRadius.circular(20),
+                          color: _selectedBucketLabel == null ? scheme.primaryContainer : null,
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Any price',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: _selectedBucketLabel == null ? scheme.onPrimaryContainer : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Bucket chips
+                    ...nonEmptyBuckets.map((bucket) {
+                      final isSelected = _selectedBucketLabel == bucket.$1;
+                      return InkWell(
+                        onTap: () => setState(() => _selectedBucketLabel = isSelected ? null : bucket.$1),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: isSelected ? scheme.primary : scheme.outline),
+                            borderRadius: BorderRadius.circular(20),
+                            color: isSelected ? scheme.primaryContainer : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              bucket.$1,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isSelected ? scheme.onPrimaryContainer : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              // Availability section
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Only available projects',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          'Hide unavailable projects',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _onlyAvailable,
+                    onChanged: (val) => setState(() => _onlyAvailable = val),
+                    activeColor: scheme.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              // Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() {
+                            _priceRange = null;
+                            _selectedBucketLabel = null;
+                            _onlyAvailable = false;
+                          });
+                        },
+                        child: const Text('Reset'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () {
+                          // Convert selected bucket label back to price range
+                          if (_selectedBucketLabel != null) {
+                            final bucket = buckets.firstWhere(
+                              (b) => b.$1 == _selectedBucketLabel,
+                              orElse: () => ('', 0.0, 0.0),
+                            );
+                            _priceRange = RangeValues(bucket.$2, bucket.$3 == double.infinity
+                                ? bucket.$2 + 1000
+                                : bucket.$3);
+                          } else {
+                            _priceRange = null;
+                          }
+                          ref.read(projectPriceRangeProvider.notifier).state = _priceRange;
+                          ref.read(onlyAvailableProvider.notifier).state = _onlyAvailable;
+                          Navigator.of(context).pop();
+                        },
+                        child: Text('Show $previewCount projects'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
             ],
-            // Availability
-            SwitchListTile(
-              title: const Text('Only available projects'),
-              value: _onlyAvailable,
-              onChanged: (val) => setState(() => _onlyAvailable = val),
-              contentPadding: EdgeInsets.zero,
-            ),
-            const SizedBox(height: 24),
-            // Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      setState(() {
-                        _sort = ProjectSortOption.newest;
-                        _priceRange = null;
-                        _techs.clear();
-                        _onlyAvailable = false;
-                      });
-                    },
-                    child: const Text('Reset'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      ref.read(projectSortOptionProvider.notifier).state = _sort;
-                      ref.read(projectPriceRangeProvider.notifier).state = _priceRange;
-                      ref.read(selectedTechnologiesProvider.notifier).state = Set.from(_techs);
-                      ref.read(onlyAvailableProvider.notifier).state = _onlyAvailable;
-                      Navigator.of(context).pop();
-                    },
-                    child: Text('Show $previewCount projects'),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

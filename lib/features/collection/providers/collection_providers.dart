@@ -110,7 +110,6 @@ enum ProjectSortOption { newest, priceLowToHigh, priceHighToLow }
 
 final projectPriceRangeProvider = StateProvider<RangeValues?>((ref) => null);
 final projectSortOptionProvider = StateProvider<ProjectSortOption>((ref) => ProjectSortOption.newest);
-final selectedTechnologiesProvider = StateProvider<Set<String>>((ref) => {});
 final onlyAvailableProvider = StateProvider<bool>((ref) => false);
 
 final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
@@ -126,6 +125,58 @@ final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
     maxP = minP + 500.0;
   }
   return (minP, maxP);
+});
+
+/// Price bucket provider: generates data-driven price buckets from visible projects.
+/// Returns list of (label, min, max) where label includes count when > 0.
+final priceBucketsProvider = Provider<List<(String, double, double)>>((ref) {
+  final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? [];
+  if (visible.isEmpty) return const [];
+
+  final prices = visible.map((p) => p.price.toDouble()).toList()
+    ..sort();
+  final minPrice = prices.first;
+  final maxPrice = prices.last;
+
+  // Round bounds to nearest ₹50
+  int roundTo50(double v) => (v / 50).round() * 50;
+  final roundedMin = roundTo50(minPrice);
+  final roundedMax = roundTo50(maxPrice);
+
+  if (roundedMin == roundedMax) return const [];
+
+  // Create up to 3 buckets
+  final bucketSize = ((roundedMax - roundedMin) / 3).ceil().toDouble();
+  final buckets = <(String, double, double)>[];
+
+  // Bucket 1: Under first threshold
+  final t1 = roundedMin + bucketSize;
+  buckets.add(('Under ₹${t1.round()}', roundedMin.toDouble(), t1));
+
+  // Bucket 2: Middle range (if different enough)
+  if (bucketSize * 2 < roundedMax - roundedMin) {
+    final t2 = roundedMin + bucketSize * 2;
+    buckets.add(('₹${t1.round()} - ₹${t2.round()}', t1, t2));
+  }
+
+  // Bucket 3: And above
+  buckets.add(('₹${roundedMax.round()} & above', roundedMax.toDouble(), double.infinity));
+
+  // Count projects in each bucket and filter empty ones
+  return buckets.where((bucket) {
+    final count = visible.where((p) {
+      final price = p.price.toDouble();
+      return price >= bucket.$2 && (bucket.$3 == double.infinity ? true : price < bucket.$3);
+    }).length;
+    return count > 0;
+  }).map((bucket) {
+    final count = visible.where((p) {
+      final price = p.price.toDouble();
+      return price >= bucket.$2 && (bucket.$3 == double.infinity ? true : price < bucket.$3);
+    }).length;
+    final prefix = bucket.$1;
+    return ('$prefix ($count)', bucket.$2, bucket.$3);
+  }).toList();
 });
 
 final availableTechnologiesProvider = Provider<List<String>>((ref) {
@@ -151,7 +202,6 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
   final category = ref.watch(selectedCategoryProvider);
   final priceRange = ref.watch(projectPriceRangeProvider);
   final sortOption = ref.watch(projectSortOptionProvider);
-  final selectedTechs = ref.watch(selectedTechnologiesProvider);
   final onlyAvailable = ref.watch(onlyAvailableProvider);
 
   return visible.whenData((projects) {
@@ -167,18 +217,13 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
         return p.title.toLowerCase().contains(query) ||
             p.category.toLowerCase().contains(query) ||
             p.projectType.toLowerCase().contains(query) ||
-            p.shortDescription.toLowerCase().contains(query);
+            p.shortDescription.toLowerCase().contains(query) ||
+            p.technologies.any((t) => t.toLowerCase().contains(query));
       }).toList();
     }
 
     if (priceRange != null) {
       result = result.where((p) => p.price >= priceRange.start && p.price <= priceRange.end).toList();
-    }
-
-    if (selectedTechs.isNotEmpty) {
-      result = result.where((p) {
-        return p.technologies.any((t) => selectedTechs.contains(t.trim()));
-      }).toList();
     }
 
     if (onlyAvailable) {
