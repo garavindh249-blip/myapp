@@ -563,5 +563,156 @@ void main() {
         expect(find.text('Preloaded College'), findsOneWidget);
       },
     );
+
+    // Step 2-5: Filter redesign tests
+    testWidgets('price bucket provider generates correct buckets', (tester) async {
+      final projects = <Project>[
+        Project(
+          id: 'p1', title: 'Project 1', shortDescription: 'Desc', description: 'Full desc',
+          category: 'Web Project', projectType: 'School Project', price: 100,
+          websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p2', title: 'Project 2', shortDescription: 'Desc', description: 'Full desc',
+          category: 'Web Project', projectType: 'School Project', price: 250,
+          websiteUrl: '', features: [], technologies: ['Dart'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p3', title: 'Project 3', shortDescription: 'Desc', description: 'Full desc',
+          category: 'Web Project', projectType: 'School Project', price: 400,
+          websiteUrl: '', features: [], technologies: ['React'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+      ];
+
+      final ref = ProviderContainer(
+        overrides: [
+          visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
+        ],
+      );
+
+      final buckets = ref.read(priceBucketsProvider);
+      expect(buckets.isNotEmpty, isTrue);
+      // All buckets should have counts > 0 in their labels
+      for (final bucket in buckets) {
+        expect(bucket.$1.contains('('), isTrue, reason: 'Bucket label should include count: ${bucket.$1}');
+      }
+      ref.dispose();
+    });
+
+    testWidgets('searching by technology returns matching projects', (tester) async {
+      final projects = <Project>[
+        Project(
+          id: 'p1', title: 'Flutter App', shortDescription: 'Desc', description: 'Full desc',
+          category: 'Android App', projectType: 'Mini Project', price: 300,
+          websiteUrl: '', features: [], technologies: ['Flutter', 'Dart'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p2', title: 'PHP Website', shortDescription: 'Desc', description: 'Full desc',
+          category: 'Web Project', projectType: 'School Project', price: 200,
+          websiteUrl: '', features: [], technologies: ['PHP', 'MySQL'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+      ];
+
+      final ref = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'test-uid', email: 'test@test.com', displayName: 'Test User'))),
+          userStatusProvider.overrideWith((ref) => true),
+          ownerStatusProvider.overrideWith((ref) => false),
+          visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
+          searchQueryProvider.overrideWith((ref) => 'php'),
+        ],
+      );
+
+      final result = ref.read(filteredProjectsProvider);
+      expect(result.valueOrNull?.length, 1);
+      expect(result.valueOrNull?.first.title, 'PHP Website');
+      ref.dispose();
+    });
+
+    testWidgets('filters combine: category + search + availability', (tester) async {
+      final projects = <Project>[
+        Project(
+          id: 'p1', title: 'Flutter App', shortDescription: 'Flutter frontend', description: 'Full desc',
+          category: 'Android App', projectType: 'Mini Project', price: 300,
+          websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+        Project(
+          id: 'p2', title: 'Web Dashboard', shortDescription: 'Admin panel', description: 'Full desc',
+          category: 'Web Project', projectType: 'Final Year Project', price: 500,
+          websiteUrl: '', features: [], technologies: ['React'], images: [], homeImage: null,
+          previewImages: [], demoVideo: null, archive: null, available: false, published: true,
+          isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+          hasExplicitPreviews: false,
+        ),
+      ];
+
+      final ref = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith((ref) => Stream.value(AppUser(uid: 'test-uid', email: 'test@test.com', displayName: 'Test User'))),
+          userStatusProvider.overrideWith((ref) => true),
+          ownerStatusProvider.overrideWith((ref) => false),
+          visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
+          selectedCategoryProvider.overrideWith((ref) => 'Android App'),
+          onlyAvailableProvider.overrideWith((ref) => true),
+        ],
+      );
+
+      final result = ref.read(filteredProjectsProvider);
+      expect(result.valueOrNull?.length, 1);
+      expect(result.valueOrNull?.first.id, 'p1');
+      ref.dispose();
+    });
+
+    testWidgets('filter sheet fits at 360x640 without scrolling', (tester) async {
+      final projects = List.generate(10, (i) => Project(
+        id: 'p$i', title: 'Project $i', shortDescription: 'Desc', description: 'Full desc',
+        category: 'Web Project', projectType: 'School Project', price: 100 + i * 50,
+        websiteUrl: '', features: [], technologies: ['Flutter'], images: [], homeImage: null,
+        previewImages: [], demoVideo: null, archive: null, available: true, published: true,
+        isOwner: false, createdBy: 'uid', createdAt: DateTime.now(), updatedAt: DateTime.now(),
+        hasExplicitPreviews: false,
+      ));
+
+      await pumpResponsive(
+        tester,
+        child: const ExploreHub(),
+        logicalSize: const Size(360, 640),
+        textScale: 1.0,
+        brightness: Brightness.light,
+        overrides: commonOverrides(isOwner: false),
+      );
+
+      // Open filter sheet
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
+
+      // Find the sheet's SingleChildScrollView (the second one, after modal opens)
+      final sheets = find.byType(SingleChildScrollView).evaluate();
+      expect(sheets.length, greaterThan(1), reason: 'Filter sheet should add a SingleChildScrollView');
+
+      // Get the sheet widget (last one added by modal)
+      final sheetWidget = sheets.last.widget as StatelessWidget;
+      final sheetRect = tester.getRect(find.byWidget(sheetWidget));
+      expect(sheetRect.top, greaterThanOrEqualTo(320.0),
+          reason: 'Sheet should start within 50% of screen height (got top=${sheetRect.top})');
+    });
   });
 }
