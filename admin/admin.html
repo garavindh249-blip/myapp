@@ -1832,24 +1832,33 @@ async function saveProject() {
     showProgress('Uploading cover image (full resolution)...', 10, []);
     let coverFullId = null, coverThumbId = null;
 
-    // Guard: ensure we have valid bytes to upload
-    if (!coverEntry || !coverEntry.localFull) {
+    // Guard: ensure we have valid bytes to upload OR an existing fileId
+    if (!coverEntry || (!coverEntry.localFull && !coverEntry.fileId)) {
       throw new Error('No cover image selected. Please upload a cover image before saving.');
     }
 
-    try {
-      coverFullId = await Promise.race([uploadImageBytes(coverEntry.localFull, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
-    } catch (err) { coverEntry._errFull = err.message; }
-    if (coverFullId) {
+    // Skip upload if using existing uploaded image (has fileId already)
+    if (coverEntry.localFull) {
+      try {
+        coverFullId = await Promise.race([uploadImageBytes(coverEntry.localFull, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
+      } catch (err) { coverEntry._errFull = err.message; }
+    } else {
+      coverFullId = coverEntry.fileId;
+    }
+
+    if (coverFullId && coverEntry.localThumb) {
       showProgress('Uploading cover thumbnail...', 30, [{ status: 'done', text: 'Cover full: uploaded' }]);
       try {
         coverThumbId = await Promise.race([uploadImageBytes(coverEntry.localThumb, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
       } catch (err) { coverEntry._errThumb = err.message; }
+    } else {
+      coverThumbId = coverEntry.thumbFileId || coverEntry.fileId;
     }
+
     if (!coverFullId || !coverThumbId) throw new Error('Cover image upload failed. ' + (coverEntry._errFull || coverEntry._errThumb || 'Check your connection and try again.'));
     coverEntry.fileId = coverFullId;
     coverEntry.thumbFileId = coverThumbId;
-    coverEntry.size = coverEntry.localFull.byteLength;
+    coverEntry.size = coverEntry.localFull ? coverEntry.localFull.byteLength : coverEntry.size;
     steps.push({ status: 'done', text: 'Cover: ' + (coverEntry.fileName || '') });
     renderProgressSteps(steps);
 
