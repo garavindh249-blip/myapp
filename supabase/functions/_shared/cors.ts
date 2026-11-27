@@ -32,6 +32,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://project24student.free.je',
   'https://famous-moxie-4792b8.netlify.app',
   'https://project24.xo.je',
+  'https://myapp-amber-one.vercel.app',
 ];
 
 /**
