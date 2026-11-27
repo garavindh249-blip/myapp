@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../collection/models/project.dart';
 import '../../../collection/repository/image_pipeline.dart';
+import '../../../../core/auth/auth_guard.dart';
 import '../../../payments/data/payment_api.dart' show requestAutoReply;
 import '../../data/chat_media_picker.dart';
 import '../../data/media_api.dart';
@@ -25,13 +26,20 @@ import 'image_viewer_screen.dart';
 import 'shared_media_screen.dart';
 import 'video_viewer_screen.dart';
 
-enum ProjectChatIntent { message, buy }
+enum ProjectChatIntent { message, buy, runHelp }
 
 String projectIntentText(ProjectChatIntent intent, Project project) {
   return switch (intent) {
     ProjectChatIntent.buy => "Hi, I want this project: ${project.title}.",
+    // The plain 'Message' button on the detail screen uses this intent —
+    // keep the original wording so existing students are not confused by a
+    // sudden change in draft text.
     ProjectChatIntent.message =>
       "Hi, I'm interested in the ${project.title} project.",
+    // Used only by the run-guide 'Stuck? Message us' button so it asks the
+    // right question without reusing the generic interest phrase.
+    ProjectChatIntent.runHelp =>
+      'Hi, I need help running ${project.title}.',
   };
 }
 
@@ -53,10 +61,6 @@ void openProjectChat(
   final isOwner = ref.read(ownerStatusProvider);
   final uid = ref.read(currentUidProvider);
 
-  if (uid == null) {
-    _toast(context, 'You are not signed in.');
-    return;
-  }
   if (isOwner) {
     _toast(
       context,
@@ -64,7 +68,6 @@ void openProjectChat(
     );
     return;
   }
-  if (_chatPushBlocked(uid)) return;
 
   final projectRef = ChatProjectRef(
     id: project.id,
@@ -73,6 +76,23 @@ void openProjectChat(
     thumbFileId:
         project.coverImage?.thumbFileId ?? project.coverImage?.fileId ?? '',
   );
+
+  // A guest may OPEN the conversation; only sending is protected. The composer
+  // is seeded with the same project context a signed-in student would get, so
+  // the message survives the login round trip unchanged.
+  if (uid == null) {
+    context.push(
+      '/chat/guest',
+      extra: ProjectChatDraft(
+        projectIntentText(intent, project),
+        projectRef,
+        focusProjectCard: intent == ProjectChatIntent.buy,
+      ),
+    );
+    return;
+  }
+
+  if (_chatPushBlocked(uid)) return;
 
   if (intent == ProjectChatIntent.buy) {
     Future.microtask(() async {
@@ -237,6 +257,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   ChatProjectRef? _draftProject;
   bool _draftProjectConsumed = false;
+
+  /// Guards the post-login send so it runs at most once even if several
+  /// rebuilds race for the same pending action.
+  bool _resumedPendingSend = false;
 
   String? get _focusProjectId =>
       widget.focusProjectCard ? widget.draftProject?.id : null;
@@ -414,6 +438,78 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
     _send(text, replyTo: replyRef);
+  }
+
+  /// A guest can type a full message; only tapping Send asks for an account.
+  ///
+  /// The text and the project context are placed in the pending action, so the
+  /// real chat screen can send them exactly once after login. The composer does
+  /// not clear here ([ChatInputBar.clearAfterSend] is false for guests), which
+  /// is what keeps the message visible when the guest chooses "Maybe later"
+  /// or backs out of the login screen.
+  Future<void> _sendAsGuest(String text) async {
+    final project = _draftProject;
+    final extra = <String, dynamic>{'text': text};
+    if (project != null) extra['project'] = project.toFirestore();
+
+    await executeWithAuth(
+      ref: ref,
+      context: context,
+      type: ProtectedActionType.sendMessage,
+      entityId: project?.id,
+      extra: extra,
+      onAuthenticated: () {},
+    );
+  }
+
+  /// Sends a message that was typed as a guest, now that auth has resolved.
+  ///
+  /// [takePendingAction] clears the action before the send starts, so a rebuild
+  /// (or a second chat screen being mounted during navigation) cannot send it
+  /// twice.
+  void _schedulePendingSendResume() {
+    if (_resumedPendingSend) return;
+    final pending = ref.read(pendingActionProvider);
+    if (pending == null || pending.type != ProtectedActionType.sendMessage) {
+      return;
+    }
+    _resumedPendingSend = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // The identity (profile) is what ChatActions stamps on a new chat
+      // document. Wait for it so a resumed send cannot fail just because the
+      // profile read arrived a few frames after the login navigation.
+      for (var i = 0; i < 50; i++) {
+        if (!mounted) return;
+        if (ref.read(myChatIdentityProvider) != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (!mounted) return;
+      if (ref.read(myChatIdentityProvider) == null) {
+        // Keep the pending action for a later attempt rather than dropping it.
+        _resumedPendingSend = false;
+        return;
+      }
+
+      final action = takePendingAction(
+        ref,
+        type: ProtectedActionType.sendMessage,
+      );
+      if (action == null) return;
+
+      final text = (action.extra?['text'] as String?)?.trim() ?? '';
+      if (text.isEmpty) return;
+
+      final rawProject = action.extra?['project'];
+      if (rawProject is Map) {
+        _draftProject = ChatProjectRef.fromFirestore(
+          Map<String, dynamic>.from(rawProject),
+        );
+        _draftProjectConsumed = false;
+      }
+
+      _sendFromComposer(text);
+    });
   }
 
   Future<void> _sendProjectDraft(ChatProjectRef project, String text) async {
@@ -900,6 +996,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Guests get the real conversation surface. Opening it never asks for an
+    // account; the login prompt belongs to Send, inside the composer below.
+    final uid = ref.watch(currentUidProvider);
+    if (uid == null) return _buildGuestScaffold();
+
+    // A message typed before login is resumed here, on the real chat, exactly
+    // once. The action is consumed before the send starts.
+    _schedulePendingSendResume();
+
     final chatAsync = ref.watch(chatProvider(widget.chatId));
     final messagesAsync = ref.watch(chatMessagesProvider(widget.chatId));
     final isOwner = ref.watch(ownerStatusProvider);
@@ -948,6 +1053,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             replyTo: _replyTo,
             replySenderLabel: _replySenderLabel,
             onCancelReply: _cancelReply,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The conversation surface shown to a guest.
+  ///
+  /// Deliberately not a login wall: the header, empty state and composer are
+  /// all available, and only Send is protected. Media controls are omitted
+  /// because they are also write actions and cannot be preserved as a plain
+  /// pending payload without uploading before auth.
+  Widget _buildGuestScaffold() {
+    return Scaffold(
+      appBar: ChatHeader(
+        title: 'Project Support',
+        subtitle: 'Ask about any project',
+        name: 'Project Support',
+        onBack: widget.isRoot ? null : () => context.pop(),
+      ),
+      body: Column(
+        children: [
+          const Expanded(child: _GuestEmptyState()),
+          ChatInputBar(
+            onSend: _sendAsGuest,
+            initialText: widget.draftText,
+            clearAfterSend: false,
+            inputEnabled: !_recording,
           ),
         ],
       ),
@@ -1123,6 +1256,68 @@ class _EmptyState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _GuestEmptyState extends StatelessWidget {
+  const _GuestEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Icon(
+                        Icons.chat_bubble_outline,
+                        size: 40,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    SizedBox(height: 16),
+                    Text(
+                      'Say hi! Ask about any project',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'You can type your message now. You will be asked to log '
+                      'in only when you send it.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.35,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

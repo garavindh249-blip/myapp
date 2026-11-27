@@ -146,10 +146,31 @@ void main() {
       );
     });
 
-    test('the Message intent still reads as before', () {
+    test('the Message intent restores the original interest wording', () {
+      final text = projectIntentText(ProjectChatIntent.message, _project());
+      expect(text, "Hi, I'm interested in the Solar Panel System project.");
+      expect(text, contains("I'm interested in"));
+    });
+
+    test('the new runHelp intent asks about running the project', () {
+      final text = projectIntentText(ProjectChatIntent.runHelp, _project());
+      expect(text, 'Hi, I need help running Solar Panel System.');
+      expect(text, isNot(contains("I'm interested in")));
+    });
+
+    test('each intent produces its own wording', () {
+      final project = _project();
       expect(
-        projectIntentText(ProjectChatIntent.message, _project()),
-        "Hi, I'm interested in the Solar Panel System project.",
+        projectIntentText(ProjectChatIntent.buy, project),
+        isNot(projectIntentText(ProjectChatIntent.message, project)),
+      );
+      expect(
+        projectIntentText(ProjectChatIntent.runHelp, project),
+        isNot(projectIntentText(ProjectChatIntent.message, project)),
+      );
+      expect(
+        projectIntentText(ProjectChatIntent.buy, project),
+        isNot(projectIntentText(ProjectChatIntent.runHelp, project)),
       );
     });
 

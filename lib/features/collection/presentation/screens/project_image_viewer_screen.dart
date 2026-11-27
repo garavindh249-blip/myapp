@@ -32,6 +32,9 @@ class ProjectImageViewerScreen extends StatefulWidget {
   /// The project's category, used for the gradient placeholder.
   final String category;
 
+  /// Project id used for public image proxy authorization.
+  final String? projectId;
+
   /// Shown in the app bar; falls back to the current image's file name.
   final String? title;
 
@@ -40,6 +43,7 @@ class ProjectImageViewerScreen extends StatefulWidget {
     required this.images,
     this.initialIndex = 0,
     this.category = 'Other',
+    this.projectId,
     this.title,
   });
 
@@ -131,23 +135,21 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
       final id = centerIndex + delta;
       if (id >= 0 && id <= _lastIndex && !ids.contains(id)) ids.add(id);
     }
-    // Guard against tests that run without an initialised Firebase app —
-    // accessing FirebaseAuth.instance throws a FirebaseException there.
-    late final User? user;
+
+    String? token;
     try {
-      user = FirebaseAuth.instance.currentUser;
-    } catch (_) {
-      return;
-    }
-    if (user == null) return;
-    final token = await user.getIdToken();
-    if (token == null || token.isEmpty) return;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        token = await user.getIdToken();
+      }
+    } catch (_) {}
+
     for (final i in ids) {
       final image = widget.images[i];
       final key = '${image.fileId}_f';
       // Skip if already cached.
       if (projectImageCache.memory(key) != null) continue;
-      final url = projectImageUrl(image.fileId);
+      final url = projectImageUrl(image.fileId, projectId: widget.projectId);
       if (url == null) continue;
       _fetchAndCache(url, key, token);
     }
@@ -156,12 +158,14 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
   Future<void> _fetchAndCache(
     String url,
     String key,
-    String token,
+    String? token,
   ) async {
     try {
-      final resp = await http.get(Uri.parse(url), headers: {
-        'Authorization': 'Bearer $token',
-      });
+      final headers = <String, String>{};
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+      final resp = await http.get(Uri.parse(url), headers: headers);
       if (resp.statusCode != 200) return;
       projectImageCache.put(key, resp.bodyBytes);
     } catch (_) {
@@ -241,6 +245,7 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
             key: ValueKey('viewer_page_$index'),
             image: widget.images[index],
             category: widget.category,
+            projectId: widget.projectId,
             controller: _controllerFor(index),
           );
         },
@@ -258,12 +263,14 @@ class _ProjectImageViewerScreenState extends State<ProjectImageViewerScreen> {
 class _ZoomablePage extends StatefulWidget {
   final ProjectImage image;
   final String category;
+  final String? projectId;
   final TransformationController controller;
 
   const _ZoomablePage({
     super.key,
     required this.image,
     required this.category,
+    this.projectId,
     required this.controller,
   });
 
@@ -383,6 +390,7 @@ class _ZoomablePageState extends State<_ZoomablePage>
             isThumbnail: false,
             category: widget.category,
             fit: BoxFit.contain,
+            projectId: widget.projectId,
           ),
         ),
       ),

@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:myapp/features/auth/auth_controller.dart'
+    show AppUser, authStateProvider;
 import 'package:myapp/features/collection/models/project.dart';
 import 'package:myapp/features/payments/data/download_store.dart';
 import 'package:myapp/features/payments/models/purchase.dart';
@@ -89,6 +91,9 @@ Project _project({String id = 'p1', String title = 'Flutter Starter'}) {
 Widget _app(List<PurchasedProject> items, {DownloadRecord? record}) {
   return ProviderScope(
     overrides: [
+      authStateProvider.overrideWith(
+        (ref) => Stream<AppUser?>.value(AppUser(uid: 'student-1')),
+      ),
       myPurchasesProvider.overrideWith((ref) async => items),
       downloadUserIdProvider.overrideWithValue('student-1'),
       downloadStoreProvider.overrideWithValue(_FakeStore(record)),

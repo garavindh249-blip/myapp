@@ -28,8 +28,27 @@ final ownerStatusProvider = Provider<bool>((ref) {
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
-/// null means "All".
+/// null means "All". Type filter (Template / Web / Android) — lives in the
+/// filter sheet, not the chip row.
 final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+
+/// null means "All". Domain chip row under the search bar.
+final selectedDomainProvider = StateProvider<String?>((ref) => null);
+
+/// null means "All". Level = [projectTypes] (School / College / Mini / Final).
+/// Single-select to match Type; keeps the badge count and clear chips simple.
+final selectedLevelProvider = StateProvider<String?>((ref) => null);
+
+/// Domains that currently have at least one visible project, in
+/// [projectDomains] order (empty domains are omitted from the chip row).
+final visibleDomainsProvider = Provider<List<String>>((ref) {
+  final visible = ref.watch(visibleProjectsProvider).valueOrNull ?? const <Project>[];
+  final present = <String>{};
+  for (final p in visible) {
+    present.add(p.domain);
+  }
+  return projectDomains.where(present.contains).toList(growable: false);
+});
 
 final projectDetailProvider = StreamProvider.family<Project?, String>((
   ref,
@@ -38,18 +57,21 @@ final projectDetailProvider = StreamProvider.family<Project?, String>((
   return ref.read(projectRepositoryProvider).watchProject(projectId);
 });
 
-/// Students: only published projects, sorted client-side (no orderBy, so no
+/// Everyone: only published projects, sorted client-side (no orderBy, so no
 /// composite index is needed).
 ///
-/// GATED ON AUTH. The `projects` read rule denies `request.auth == null`, so a
-/// query that starts before Firebase Auth has restored a session fails with
-/// PERMISSION_DENIED — and a Firestore `snapshots()` error is terminal, so the
-/// whole grid would sit on "Could not load projects" until a manual Retry even
-/// after sign-in. Watching [userStatusProvider] means the provider re-runs the
-/// moment auth resolves, so the pre-auth window shows the skeleton instead of
-/// caching an error.
+/// GUESTS INCLUDED. The `projects` read rule allows `request.auth == null` to
+/// read `published == true` documents, so an unauthenticated (guest) Explore
+/// loads the public grid with no sign-in.
+///
+/// The provider watches [authStateProvider] — watch-only, no early-return gate
+/// — so it re-subscribes the moment auth state resolves. That re-fetches the
+/// stream if a pre-auth `PERMISSION_DENIED` snapshot was cached before a session
+/// restored, instead of leaving the grid stuck on a terminal error. It is
+/// deliberately NOT gated on [userStatusProvider]: that gate was the original
+/// bug that left guests on an empty / eternally-loading grid.
 final publishedProjectsProvider = StreamProvider<List<Project>>((ref) {
-  if (!ref.watch(userStatusProvider)) return Stream.value(const <Project>[]);
+  ref.watch(authStateProvider);
   return ref.read(projectRepositoryProvider).watchPublished();
 });
 
@@ -84,10 +106,6 @@ final savedProjectProvider = StreamProvider.family<bool, String>((
 /// immediately on open (the acceptance requirement) rather than flashing the
 /// empty state or a load error before auth is ready.
 final visibleProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
-  if (!ref.watch(userStatusProvider)) {
-    return AsyncValue<List<Project>>.loading();
-  }
-
   final isOwner = ref.watch(ownerStatusProvider);
   final published = ref.watch(publishedProjectsProvider);
 
@@ -114,7 +132,6 @@ final projectSortOptionProvider = StateProvider<ProjectSortOption>((ref) => Proj
 final projectPriceMinProvider = StateProvider<int?>((ref) => null);
 /// Nullable max price filter (null = no upper bound).
 final projectPriceMaxProvider = StateProvider<int?>((ref) => null);
-final onlyAvailableProvider = StateProvider<bool>((ref) => false);
 
 /// Price bounds computed from visible projects for UI helper text.
 final projectPriceBoundsProvider = Provider<(double, double)>((ref) {
@@ -148,22 +165,31 @@ final availableTechnologiesProvider = Provider<List<String>>((ref) {
   return sorted.take(12).toList();
 });
 
-/// Search + category + filters + sort applied on top of the visible list.
+/// Search + domain + type + level + filters + sort on top of the visible list.
 final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
   final visible = ref.watch(visibleProjectsProvider);
   final query = ref.watch(searchQueryProvider).trim().toLowerCase();
+  final domain = ref.watch(selectedDomainProvider);
   final category = ref.watch(selectedCategoryProvider);
+  final level = ref.watch(selectedLevelProvider);
   final priceMin = ref.watch(projectPriceMinProvider);
   final priceMax = ref.watch(projectPriceMaxProvider);
   final sortOption = ref.watch(projectSortOptionProvider);
-  final onlyAvailable = ref.watch(onlyAvailableProvider);
 
   return visible.whenData((projects) {
     var result = projects;
 
+    if (domain != null) {
+      result = result.where((p) => p.domain == domain).toList();
+    }
+
     if (category != null) {
       final group = categoryFilterGroups[category] ?? [category];
       result = result.where((p) => group.contains(p.category)).toList();
+    }
+
+    if (level != null) {
+      result = result.where((p) => p.projectType == level).toList();
     }
 
     if (query.isNotEmpty) {
@@ -171,6 +197,7 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
         return p.title.toLowerCase().contains(query) ||
             p.category.toLowerCase().contains(query) ||
             p.projectType.toLowerCase().contains(query) ||
+            p.domain.toLowerCase().contains(query) ||
             p.shortDescription.toLowerCase().contains(query) ||
             p.technologies.any((t) => t.toLowerCase().contains(query));
       }).toList();
@@ -183,9 +210,6 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
       result = result.where((p) => p.price <= priceMax).toList();
     }
 
-    if (onlyAvailable) {
-      result = result.where((p) => p.available).toList();
-    }
 
     // Sort
     result = List<Project>.from(result);
@@ -204,3 +228,13 @@ final filteredProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
     return result;
   });
 });
+
+/// Clears every Explore filter except sort (caller may reset sort separately).
+void clearExploreFilters(WidgetRef ref) {
+  ref.read(searchQueryProvider.notifier).state = '';
+  ref.read(selectedDomainProvider.notifier).state = null;
+  ref.read(selectedCategoryProvider.notifier).state = null;
+  ref.read(selectedLevelProvider.notifier).state = null;
+  ref.read(projectPriceMinProvider.notifier).state = null;
+  ref.read(projectPriceMaxProvider.notifier).state = null;
+}

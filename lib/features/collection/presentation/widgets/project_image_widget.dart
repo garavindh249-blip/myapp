@@ -27,13 +27,28 @@ import '../../models/project_image.dart';
 String kFunctionsBaseUrl =
     'https://wrqyamizvkvrkwifcbjv.functions.supabase.co/functions/v1';
 
+/// Test seam: override image HTTP fetch in widget tests.
+@visibleForTesting
+Future<http.Response> Function(Uri url, {Map<String, String>? headers})
+    projectImageHttpGet = http.get;
+
 /// Public URL for one project image variant, or null when the file id is empty.
 ///
 /// If `ProjectImage` ever gains a direct `url` field, prefer that here before
 /// falling back to construction from `fileId`.
-String? projectImageUrl(String fileId, {String purpose = 'project'}) {
+String? projectImageUrl(
+  String fileId, {
+  String purpose = 'project',
+  String? projectId,
+}) {
   if (fileId.isEmpty) return null;
-  return '$kFunctionsBaseUrl/telegram-file?fileId=${Uri.encodeComponent(fileId)}&purpose=$purpose';
+  final buffer = StringBuffer(
+    '$kFunctionsBaseUrl/telegram-file?fileId=${Uri.encodeComponent(fileId)}&purpose=$purpose',
+  );
+  if (projectId != null && projectId.isNotEmpty) {
+    buffer.write('&projectId=${Uri.encodeComponent(projectId)}');
+  }
+  return buffer.toString();
 }
 
 /// Deterministic gradient per category, used as the fallback surface whenever
@@ -55,128 +70,61 @@ LinearGradient _gradientFor(String category) {
 }
 
 /// Single-variant image surface used for thumbnails and anywhere else one
-/// resolution is enough.
+/// resolution is enough. Disk-first via [projectImageCache.resolve], with an
+/// indeterminate/progress loader and Retry behaviour on failure.
 ///
 /// Behaviour:
-///  * Empty file id  -> category gradient immediately (no spinner ever shown).
-///  * Loading        -> spinner with determinate progress when byte totals
-///                      are known, indeterminate otherwise.
+///  * Empty file id  -> category gradient immediately.
+///  * Cached         -> renders instantly from memory or disk cache (Image.memory).
+///  * Loading        -> indeterminate or progress indicator.
 ///  * Error          -> category gradient + Retry button.
-///  * Success        -> fades in over 220 ms.
-class ProjectImageWidget extends StatefulWidget {
+class ProjectImageWidget extends StatelessWidget {
   final ProjectImage image;
   final bool isThumbnail;
   final String category;
   final BoxFit fit;
+  final String? projectId;
   final ValueChanged<String?>? onImageError;
 
-  ProjectImageWidget({
+  const ProjectImageWidget({
     super.key,
     required this.image,
     required this.isThumbnail,
     this.category = 'Other',
     this.fit = BoxFit.cover,
+    this.projectId,
     this.onImageError,
   });
 
-  @override
-  State<ProjectImageWidget> createState() => _ProjectImageWidgetState();
-}
-
-class _ProjectImageWidgetState extends State<ProjectImageWidget> {
-  /// Bumped by Retry to force a fresh network request (new widget key resets
-  /// Flutter's per-provider failure state).
-  int _attempt = 0;
-
-  /// Cached image bytes from [projectImageCache] or a prior download. Non-null
-  /// means we can render immediately without a network round-trip.
-  Uint8List? _imageBytes;
-
-  String? _url() {
-    final image = widget.image;
-    final fileId = widget.isThumbnail && image.thumbFileId.isNotEmpty
+  String? get _url {
+    final fileId = isThumbnail && image.thumbFileId.isNotEmpty
         ? image.thumbFileId
         : image.fileId;
-    return projectImageUrl(fileId);
+    return projectImageUrl(fileId, projectId: projectId);
   }
 
-  @override
-  void initState() {
-    super.initState();
-    // Check cache synchronously — if bytes were pre-loaded by the viewer this
-    // fires instantly with no spinner. Wrapped in try/catch because unit tests
-    // run without an initialised Firebase app and FirebaseAuth.instance
-    // throws a FirebaseException in that case; the original FutureBuilder
-    // path was resilient to that because the null-aware getter returns null.
-    try {
-      final cached = projectImageCache.memory(_cacheKey);
-      if (cached != null) {
-        _imageBytes = cached;
-      } else {
-        // Kick off a background fetch; widgets that appear off-screen won't block
-        // the build because _imageBytes stays null until the future completes.
-        _loadImageBytes();
-      }
-    } catch (_) {
-      // No Firebase app in test environment — leave _imageBytes null and let
-      // the FutureBuilder fall through to the gradient placeholder.
-    }
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
-  /// Computes a stable cache key for this image variant (thumb or full).
-  String get _cacheKey => widget.isThumbnail
-      ? '${widget.image.thumbFileId.isNotEmpty ? widget.image.thumbFileId : widget.image.fileId}_t'
-      : '${widget.image.fileId}_f';
-
-  /// Fetches image bytes from telegram-file, caches them in [projectImageCache],
-  /// and assigns them to [_imageBytes] via setState so the build reruns with
-  /// MemoryImage (instant rendering, no more network delay on the same device).
-  Future<void> _loadImageBytes() async {
-    final url = _url();
-    if (url == null) return;
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    final token = await user.getIdToken();
-    if (token == null || token.isEmpty) return;
-
-    try {
-      final resp = await http.get(
-        Uri.parse(url),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (!mounted || resp.statusCode != 200) return;
-      final bytes = resp.bodyBytes;
-      projectImageCache.put(_cacheKey, bytes);
-      if (!mounted) return;
-      setState(() => _imageBytes = bytes);
-    } catch (_) {
-      if (!mounted) return;
-    }
-  }
+  String get _cacheKey => isThumbnail
+      ? '${image.thumbFileId.isNotEmpty ? image.thumbFileId : image.fileId}_t'
+      : '${image.fileId}_f';
 
   @override
   Widget build(BuildContext context) {
-    final url = _url();
-    if (url == null) return _ImageFallback(category: widget.category);
+    final url = _url;
+    if (url == null) return _ImageFallback(category: category);
 
-    // Cache hit: render immediately from memory — no spinner, no network call.
-    if (_imageBytes != null) {
+    // Check memory cache synchronously for instant paint
+    final cachedMemory = projectImageCache.memory(_cacheKey);
+    if (cachedMemory != null) {
       return Image.memory(
-        _imageBytes!,
-        key: ValueKey('cached:$url#$_attempt'),
-        fit: widget.fit,
+        cachedMemory,
+        fit: fit,
         width: double.infinity,
         height: double.infinity,
         frameBuilder: (context, child, frame, sync) {
           if (sync) return child;
           return AnimatedOpacity(
             opacity: frame == null ? 0 : 1,
-            duration: Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 220),
             curve: Curves.easeOut,
             child: child,
           );
@@ -184,45 +132,58 @@ class _ProjectImageWidgetState extends State<ProjectImageWidget> {
       );
     }
 
-    return FutureBuilder<String?>(
-      future: FirebaseAuth.instance.currentUser?.getIdToken(),
-      builder: (context, snap) {
-        final token = snap.data;
-        if (snap.connectionState == ConnectionState.waiting) {
-          return widget.isThumbnail
-              ? const _ImageLoading()
-              : const SizedBox.shrink();
+    return FutureBuilder<Uint8List>(
+      future: projectImageCache.resolve(_cacheKey, () async {
+        String? token;
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user != null) {
+            token = await user.getIdToken();
+          }
+        } catch (_) {}
+
+        final headers = <String, String>{};
+        if (token != null && token.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $token';
         }
-        if (token == null || token.isEmpty) {
-          return _ImageFallback(category: widget.category);
+
+        try {
+          final resp = await projectImageHttpGet(Uri.parse(url), headers: headers);
+          if (resp.statusCode != 200) {
+            return Uint8List(0);
+          }
+          return resp.bodyBytes;
+        } catch (_) {
+          return Uint8List(0);
         }
-        final headers = <String, String>{'Authorization': 'Bearer $token'};
-        return Image.network(
-          url,
-          headers: headers,
-          key: ValueKey('$url#$_attempt'),
-          fit: widget.fit,
+      }),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return isThumbnail ? const _ImageLoading() : const SizedBox.shrink();
+        }
+        if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+          onImageError?.call(snapshot.error?.toString());
+          return _ImageFallback(
+            category: category,
+            onRetry: () {
+              (context as Element).markNeedsBuild();
+            },
+          );
+        }
+
+        final bytes = snapshot.data!;
+        return Image.memory(
+          bytes,
+          fit: fit,
           width: double.infinity,
           height: double.infinity,
-          gaplessPlayback: true,
           frameBuilder: (context, child, frame, sync) {
             if (sync) return child;
             return AnimatedOpacity(
               opacity: frame == null ? 0 : 1,
-              duration: Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               child: child,
-            );
-          },
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return _ImageLoading(progress: progress);
-          },
-          errorBuilder: (context, error, stack) {
-            widget.onImageError?.call(error.toString());
-            return _ImageFallback(
-              category: widget.category,
-              onRetry: () => setState(() => _attempt++),
             );
           },
         );
@@ -241,104 +202,148 @@ class _ProjectImageWidgetState extends State<ProjectImageWidget> {
 ///  * Full loading       -> thumb stays visible; nothing else.
 ///  * Full loaded        -> fades in over 300 ms.
 ///  * Full error         -> keep the thumb if present, else gradient + Retry.
-class ProjectProgressiveImage extends StatefulWidget {
+class ProjectProgressiveImage extends StatelessWidget {
   final ProjectImage image;
   final String category;
   final BoxFit fit;
+  final String? projectId;
 
-  ProjectProgressiveImage({
+  const ProjectProgressiveImage({
     super.key,
     required this.image,
     this.category = 'Other',
     this.fit = BoxFit.cover,
+    this.projectId,
   });
 
   @override
-  State<ProjectProgressiveImage> createState() =>
-      _ProjectProgressiveImageState();
+  Widget build(BuildContext context) {
+    final thumbFileId = image.thumbFileId.isNotEmpty ? image.thumbFileId : image.fileId;
+    final fullFileId = image.fileId;
+
+    if (fullFileId.isEmpty && thumbFileId.isEmpty) {
+      return _ImageFallback(category: category);
+    }
+
+    final hasDistinctThumb = image.thumbFileId.isNotEmpty && image.thumbFileId != fullFileId;
+
+    if (!hasDistinctThumb) {
+      return ProjectImageWidget(
+        image: image,
+        isThumbnail: false,
+        category: category,
+        fit: fit,
+        projectId: projectId,
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ProjectImageWidget(
+          image: image,
+          isThumbnail: true,
+          category: category,
+          fit: fit,
+          projectId: projectId,
+        ),
+        _FullImageLayer(
+          image: image,
+          category: category,
+          fit: fit,
+          projectId: projectId,
+        ),
+      ],
+    );
+  }
 }
 
-class _ProjectProgressiveImageState extends State<ProjectProgressiveImage> {
-  int _attempt = 0;
+class _FullImageLayer extends StatelessWidget {
+  final ProjectImage image;
+  final String category;
+  final BoxFit fit;
+  final String? projectId;
+
+  const _FullImageLayer({
+    required this.image,
+    required this.category,
+    required this.fit,
+    this.projectId,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final image = widget.image;
-    final fullUrl = projectImageUrl(image.fileId);
-    final thumbFileId = image.thumbFileId.isNotEmpty
-        ? image.thumbFileId
-        : image.fileId;
-    final thumbUrl = projectImageUrl(thumbFileId);
+    final url = projectImageUrl(image.fileId, projectId: projectId);
+    if (url == null) return const SizedBox.shrink();
 
-    if (fullUrl == null && thumbUrl == null) {
-      return _ImageFallback(category: widget.category);
+    final cacheKey = '${image.fileId}_f';
+    final cachedMemory = projectImageCache.memory(cacheKey);
+    if (cachedMemory != null) {
+      return Image.memory(
+        cachedMemory,
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+        frameBuilder: (context, child, frame, sync) {
+          if (sync) return child;
+          return AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
+      );
     }
 
-    final hasDistinctThumb = thumbUrl != null && thumbUrl != fullUrl;
+    return FutureBuilder<Uint8List>(
+      future: projectImageCache.resolve(cacheKey, () async {
+        String? token;
+        try {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user != null) {
+            token = await user.getIdToken();
+          }
+        } catch (_) {}
 
-    return FutureBuilder<String?>(
-      future: FirebaseAuth.instance.currentUser?.getIdToken(),
-      builder: (context, snap) {
-        final token = snap.data;
-        if (snap.connectionState == ConnectionState.waiting) {
-          return hasDistinctThumb
-              ? _ImageFallback(category: widget.category)
-              : const _ImageLoading();
+        final headers = <String, String>{};
+        if (token != null && token.isNotEmpty) {
+          headers['Authorization'] = 'Bearer $token';
         }
-        if (token == null || token.isEmpty) {
-          return _ImageFallback(category: widget.category);
+
+        try {
+          final resp = await projectImageHttpGet(Uri.parse(url), headers: headers);
+          if (resp.statusCode != 200) {
+            return Uint8List(0);
+          }
+          return resp.bodyBytes;
+        } catch (_) {
+          return Uint8List(0);
         }
-        final headers = <String, String>{'Authorization': 'Bearer $token'};
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if (hasDistinctThumb)
-              Image.network(
-                thumbUrl,
-                headers: headers,
-                key: ValueKey('thumb:$thumbUrl#$_attempt'),
-                fit: widget.fit,
-                gaplessPlayback: true,
-                frameBuilder: (context, child, frame, sync) {
-                  if (sync || frame != null) return child;
-                  return const SizedBox.shrink();
-                },
-                errorBuilder: (_, _, _) =>
-                    _ImageFallback(category: widget.category),
-              ),
-            if (fullUrl != null)
-              Image.network(
-                fullUrl,
-                headers: headers,
-                key: ValueKey('full:$fullUrl#$_attempt'),
-                fit: widget.fit,
-                gaplessPlayback: true,
-                frameBuilder: (context, child, frame, sync) {
-                  if (sync) return child;
-                  return AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOut,
-                    child: child,
-                  );
-                },
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return hasDistinctThumb
-                      ? const SizedBox.shrink()
-                      : _ImageLoading(progress: progress);
-                },
-                errorBuilder: (context, error, stack) {
-                  if (hasDistinctThumb) {
-                    return const SizedBox.shrink();
-                  }
-                  return _ImageFallback(
-                    category: widget.category,
-                    onRetry: () => setState(() => _attempt++),
-                  );
-                },
-              ),
-          ],
+      }),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting ||
+            snapshot.hasError ||
+            !snapshot.hasData ||
+            snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final bytes = snapshot.data!;
+        return Image.memory(
+          bytes,
+          fit: fit,
+          width: double.infinity,
+          height: double.infinity,
+          frameBuilder: (context, child, frame, sync) {
+            if (sync) return child;
+            return AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+              child: child,
+            );
+          },
         );
       },
     );
@@ -346,26 +351,17 @@ class _ProjectProgressiveImageState extends State<ProjectProgressiveImage> {
 }
 
 class _ImageLoading extends StatelessWidget {
-  final ImageChunkEvent? progress;
-
-  const _ImageLoading({this.progress});
+  const _ImageLoading();
 
   @override
   Widget build(BuildContext context) {
-    final expected = progress?.expectedTotalBytes;
-    final loaded = progress?.cumulativeBytesLoaded;
-    final value = (expected != null && expected > 0 && loaded != null)
-        ? loaded / expected
-        : null;
-
     return Container(
       color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.03),
       alignment: Alignment.center,
-      child: SizedBox(
+      child: const SizedBox(
         width: 28,
         height: 28,
         child: CircularProgressIndicator(
-          value: value,
           strokeWidth: 2.5,
           color: AppTheme.primary,
         ),
@@ -385,16 +381,12 @@ class _ImageFallback extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(gradient: _gradientFor(category)),
       alignment: Alignment.center,
-      padding: EdgeInsets.all(8),
-      // Thumbnails can be very short (e.g. 72-80 px), so the fallback must
-      // adapt to its box instead of always rendering the full column. This
-      // is what previously caused "RenderFlex overflowed" in small cards.
+      padding: const EdgeInsets.all(8),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final availableHeight = constraints.maxHeight;
           final isBounded = availableHeight.isFinite;
 
-          // Drop optional parts when there is not enough vertical room.
           final showLabel = !isBounded || availableHeight >= 48;
           final showRetry =
               onRetry != null && (!isBounded || availableHeight >= 124);
@@ -414,8 +406,8 @@ class _ImageFallback extends StatelessWidget {
                   size: iconSize,
                 ),
                 if (showLabel) ...[
-                  SizedBox(height: 4),
-                  Text(
+                  const SizedBox(height: 4),
+                  const Text(
                     'Preview unavailable',
                     textAlign: TextAlign.center,
                     maxLines: 1,
@@ -428,19 +420,19 @@ class _ImageFallback extends StatelessWidget {
                   ),
                 ],
                 if (showRetry) ...[
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
                   TextButton(
                     onPressed: onRetry,
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.onMedia,
-                      padding: EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 4,
                       ),
                       minimumSize: const Size(0, 48),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text('Retry', style: TextStyle(fontSize: 12)),
+                    child: const Text('Retry', style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ],

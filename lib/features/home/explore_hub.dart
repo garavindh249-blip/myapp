@@ -7,11 +7,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../constants/project_constants.dart';
 import '../collection/collection_tab.dart';
-import '../collection/presentation/widgets/collection_cat_chips.dart';
+import '../collection/presentation/widgets/domain_chips.dart';
 import '../collection/presentation/widgets/owner_upload_button.dart';
 import '../collection/providers/collection_providers.dart';
 import '../notifications/presentation/widgets/notification_bell.dart';
-import '../payments/providers/purchases_providers.dart';
 
 /// Tab 1: Explore.
 class ExploreHub extends ConsumerStatefulWidget {
@@ -43,12 +42,12 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
     ref.read(searchQueryProvider.notifier).state = _searchController.text.trim();
   }
 
-  int _getActiveFilterCount() {
+  int _getActiveFilterCount(WidgetRef ref) {
     int count = 0;
-    if (ref.read(selectedCategoryProvider) != null) count++;
-    if (ref.read(projectPriceMinProvider) != null || ref.read(projectPriceMaxProvider) != null) count++;
-    if (ref.read(onlyAvailableProvider)) count++;
-    if (ref.read(hideBoughtProjectsProvider)) count++;
+    if (ref.watch(selectedDomainProvider) != null) count++;
+    if (ref.watch(selectedCategoryProvider) != null) count++;
+    if (ref.watch(selectedLevelProvider) != null) count++;
+    if (ref.watch(projectPriceMinProvider) != null || ref.watch(projectPriceMaxProvider) != null) count++;
     return count;
   }
 
@@ -57,6 +56,7 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
       builder: (sheetContext) => const _FilterBottomSheet(),
     );
   }
@@ -113,9 +113,11 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   Widget build(BuildContext context) {
     final isOwner = ref.watch(ownerStatusProvider);
     final scheme = Theme.of(context).colorScheme;
-    final filterCount = _getActiveFilterCount();
+    final filterCount = _getActiveFilterCount(ref);
     final filteredAsync = ref.watch(filteredProjectsProvider);
     final category = ref.watch(selectedCategoryProvider);
+    final domain = ref.watch(selectedDomainProvider);
+    final level = ref.watch(selectedLevelProvider);
     final searchQuery = ref.watch(searchQueryProvider);
     final sortOption = ref.watch(projectSortOptionProvider);
     final priceMin = ref.watch(projectPriceMinProvider);
@@ -219,63 +221,101 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
             ),
           ),
           const SizedBox(height: 12),
-          CollectionCatChips(),
+          // DOMAIN chip row
+          const DomainChips(),
           const SizedBox(height: 8),
-          // N projects line + active filter chips + Clear all + Sort control
-          if (filterCount > 0 || searchQuery.isNotEmpty || category != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  Text(
+          // N projects line + Sort (Sort always visible)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
                     '$projectCount projects',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: scheme.onSurfaceVariant,
                       fontSize: 13,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const Spacer(),
-                  // Active price filter chip
-                  if (priceMin != null || priceMax != null) ...[
-                    _PriceFilterChip(priceMin: priceMin, priceMax: priceMax, scheme: scheme),
-                    const SizedBox(width: 4),
-                  ],
-                  // Sort control on the right side
-                  InkWell(
-                    onTap: () => _showSortMenu(context, scheme),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
+                ),
+                const SizedBox(width: 4),
+                // Sort control on the right side (always visible)
+                InkWell(
+                  onTap: () => _showSortMenu(context, scheme),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 95),
+                          child: Text(
                             'Sort: ${_sortLabel(sortOption)}',
                             style: TextStyle(
                               fontSize: 13,
                               color: scheme.onSurface,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const Icon(Icons.arrow_drop_down, size: 18),
-                        ],
-                      ),
+                        ),
+                        const Icon(Icons.arrow_drop_down, size: 18),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  TextButton(
+                ),
+              ],
+            ),
+          ),
+          // Removable active filter chips in a separate horizontally scrollable row (with Clear all first if filters active)
+          if (filterCount > 0 || searchQuery.isNotEmpty || domain != null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              child: Row(
+                children: [
+                  ActionChip(
+                    label: const Text('Clear all', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    avatar: const Icon(Icons.close, size: 14),
                     onPressed: () {
                       _searchController.clear();
                       ref.read(searchQueryProvider.notifier).state = '';
+                      ref.read(selectedDomainProvider.notifier).state = null;
                       ref.read(selectedCategoryProvider.notifier).state = null;
+                      ref.read(selectedLevelProvider.notifier).state = null;
                       ref.read(projectPriceMinProvider.notifier).state = null;
                       ref.read(projectPriceMaxProvider.notifier).state = null;
-                      ref.read(onlyAvailableProvider.notifier).state = false;
-                      ref.read(hideBoughtProjectsProvider.notifier).state = false;
                       ref.read(projectSortOptionProvider.notifier).state = ProjectSortOption.newest;
                     },
-                    child: const Text('Clear all'),
+                    visualDensity: VisualDensity.compact,
                   ),
+                  const SizedBox(width: 6),
+                  if (searchQuery.isNotEmpty) ...[
+                    _Chip(label: 'Search: $searchQuery', onRemove: () {
+                      _searchController.clear();
+                      ref.read(searchQueryProvider.notifier).state = '';
+                    }),
+                    const SizedBox(width: 4),
+                  ],
+                  if (domain != null) ...[
+                    _Chip(label: 'Domain: $domain', onRemove: () => ref.read(selectedDomainProvider.notifier).state = null),
+                    const SizedBox(width: 4),
+                  ],
+                  if (category != null) ...[
+                    _Chip(label: 'Type: ${projectCategoryLabel(category)}', onRemove: () => ref.read(selectedCategoryProvider.notifier).state = null),
+                    const SizedBox(width: 4),
+                  ],
+                  if (level != null) ...[
+                    _Chip(label: 'Level: $level', onRemove: () => ref.read(selectedLevelProvider.notifier).state = null),
+                    const SizedBox(width: 4),
+                  ],
+                  if (priceMin != null || priceMax != null) ...[
+                    _PriceFilterChip(priceMin: priceMin, priceMax: priceMax, scheme: scheme),
+                  ],
                 ],
               ),
             ),
@@ -289,8 +329,24 @@ class _ExploreHubState extends ConsumerState<ExploreHub> {
   }
 }
 
-/// Shows an active price filter as a removable chip.
-class _PriceFilterChip extends StatelessWidget {
+class _Chip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+  const _Chip({required this.label, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      avatar: const Icon(Icons.close, size: 14),
+      onPressed: onRemove,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
+/// Shows an active price filter as a removable chip. Clears min/max on tap.
+class _PriceFilterChip extends ConsumerWidget {
   final int? priceMin;
   final int? priceMax;
   final ColorScheme scheme;
@@ -305,13 +361,13 @@ class _PriceFilterChip extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ActionChip(
       label: Text(_label, style: const TextStyle(fontSize: 12)),
       avatar: const Icon(Icons.close, size: 14),
       onPressed: () {
-        // Cleared via parent's clear-all handler when clicked
-        debugPrint('Price filter chip tapped');
+        ref.read(projectPriceMinProvider.notifier).state = null;
+        ref.read(projectPriceMaxProvider.notifier).state = null;
       },
       visualDensity: VisualDensity.compact,
     );
@@ -328,8 +384,8 @@ class _FilterBottomSheet extends ConsumerStatefulWidget {
 class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
   late int? _priceMin;
   late int? _priceMax;
-  late bool _onlyAvailable;
-  late bool _hideBought;
+  late String? _selectedType;
+  late String? _selectedLevel;
 
   // Controllers for text input
   final _minController = TextEditingController();
@@ -344,8 +400,8 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
     super.initState();
     _priceMin = ref.read(projectPriceMinProvider);
     _priceMax = ref.read(projectPriceMaxProvider);
-    _onlyAvailable = ref.read(onlyAvailableProvider);
-    _hideBought = ref.read(hideBoughtProjectsProvider);
+    _selectedType = ref.read(selectedCategoryProvider);
+    _selectedLevel = ref.read(selectedLevelProvider);
     _minController.text = _priceMin?.toString() ?? '';
     _minController.addListener(_onPriceChanged);
     _maxController.text = _priceMax?.toString() ?? '';
@@ -365,7 +421,6 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
   }
 
   void _onPriceChanged() {
-    // Update state from controllers
     final newMin = _minController.text.isEmpty ? null : int.tryParse(_minController.text);
     final newMax = _maxController.text.isEmpty ? null : int.tryParse(_maxController.text);
 
@@ -374,31 +429,37 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
       _priceMax = newMax;
     });
 
-    // Debounce the preview count update
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 250), _updatePreviewCount);
   }
 
   void _updatePreviewCount() {
     final visibleAsync = ref.read(visibleProjectsProvider);
-    final category = ref.read(selectedCategoryProvider);
+    final category = _selectedType;
+    final level = _selectedLevel;
     final query = ref.read(searchQueryProvider).trim().toLowerCase();
-    final onlyAvailable = _onlyAvailable;
-    final hideBought = _hideBought;
     final minPrice = _priceMin;
     final maxPrice = _priceMax;
 
     final result = visibleAsync.whenData((projects) {
       var r = projects;
+      final domain = ref.read(selectedDomainProvider);
+      if (domain != null) {
+        r = r.where((p) => p.domain == domain).toList();
+      }
       if (category != null) {
         final group = categoryFilterGroups[category] ?? [category];
         r = r.where((p) => group.contains(p.category)).toList();
+      }
+      if (level != null) {
+        r = r.where((p) => p.projectType == level).toList();
       }
       if (query.isNotEmpty) {
         r = r.where((p) =>
             p.title.toLowerCase().contains(query) ||
             p.category.toLowerCase().contains(query) ||
             p.projectType.toLowerCase().contains(query) ||
+            p.domain.toLowerCase().contains(query) ||
             p.shortDescription.toLowerCase().contains(query) ||
             p.technologies.any((t) => t.toLowerCase().contains(query))).toList();
       }
@@ -407,13 +468,6 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
       }
       if (maxPrice != null) {
         r = r.where((p) => p.price <= maxPrice).toList();
-      }
-      if (onlyAvailable) {
-        r = r.where((p) => p.available).toList();
-      }
-      if (hideBought) {
-        final purchasedIds = ref.read(myPurchasedProjectIdsProvider);
-        r = r.where((p) => !purchasedIds.contains(p.id)).toList();
       }
       return r.length;
     }).valueOrNull ?? 0;
@@ -429,158 +483,229 @@ class _FilterBottomSheetState extends ConsumerState<_FilterBottomSheet> {
     final bounds = ref.watch(projectPriceBoundsProvider);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Title row
-              Row(
-                children: [
-                  Text(
-                    'Filters',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              const Divider(),
-              const SizedBox(height: 16),
-
-              // Price section
-              Text('Price', style: TextStyle(fontWeight: FontWeight.bold, color: scheme.onSurface)),
-              const SizedBox(height: 8),
-              Row(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header: "Filters" on left, TextButton "Reset" on right. No X icon button.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      controller: _minController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: false),
-                      decoration: InputDecoration(
-                        labelText: 'Min ₹',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    child: Text(
+                      'Filters',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.onSurface),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _maxController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: false),
-                      decoration: InputDecoration(
-                        labelText: 'Max ₹',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        errorText: _priceMin != null && _priceMax != null && _priceMin! > _priceMax!
-                            ? 'Min is higher than Max'
-                            : null,
-                      ),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _priceMin = null;
+                        _priceMax = null;
+                        _selectedType = null;
+                        _selectedLevel = null;
+                        _minController.clear();
+                        _maxController.clear();
+                      });
+                    },
+                    child: const Text('Reset'),
                   ),
                 ],
               ),
-              // Helper text
-              if (bounds.$1 < bounds.$2)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Projects here: ₹${bounds.$1.round()} - ₹${bounds.$2.round()}',
-                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                  ),
-                ),
-              if (_priceMin != null && _priceMax != null && _priceMin! > _priceMax!)
-                const SizedBox(height: 4),
-
-              const SizedBox(height: 16),
-
-              // Availability toggle
-              SwitchListTile(
-                title: const Text('Only available projects'),
-                subtitle: const Text('Hide unavailable projects'),
-                value: _onlyAvailable,
-                onChanged: (val) => setState(() => _onlyAvailable = val),
-                contentPadding: EdgeInsets.zero,
-              ),
-
-              // Hide bought toggle
-              SwitchListTile(
-                title: const Text('Hide projects I\'ve bought'),
-                subtitle: const Text('Exclude purchased projects from results'),
-                value: _hideBought,
-                onChanged: (val) => setState(() => _hideBought = val),
-                contentPadding: EdgeInsets.zero,
-              ),
-
-              const SizedBox(height: 24),
-
-              // Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          setState(() {
-                            _priceMin = null;
-                            _priceMax = null;
-                            _onlyAvailable = false;
-                            _hideBought = false;
-                            _minController.clear();
-                            _maxController.clear();
-                          });
-                        },
-                        child: const Text('Reset'),
+            ),
+            const Divider(height: 1),
+            // Scrollable content
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Type section
+                    Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: scheme.onSurface)),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _FilterChipTile(
+                            label: 'All types',
+                            selected: _selectedType == null,
+                            onTap: () {
+                              setState(() => _selectedType = null);
+                              _updatePreviewCount();
+                            },
+                          ),
+                          ...projectCategories.map((c) => _FilterChipTile(
+                            label: projectCategoryLabel(c),
+                            selected: _selectedType == c,
+                            onTap: () {
+                              setState(() => _selectedType = c);
+                              _updatePreviewCount();
+                            },
+                          )),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: () {
-                          // Apply filters
+                    const SizedBox(height: 16),
+
+                    // Level section
+                    Text('Level', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: scheme.onSurface)),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _FilterChipTile(
+                            label: 'All levels',
+                            selected: _selectedLevel == null,
+                            onTap: () {
+                              setState(() => _selectedLevel = null);
+                              _updatePreviewCount();
+                            },
+                          ),
+                          ...projectTypes.map((t) => _FilterChipTile(
+                            label: t,
+                            selected: _selectedLevel == t,
+                            onTap: () {
+                              setState(() => _selectedLevel = t);
+                              _updatePreviewCount();
+                            },
+                          )),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Price section
+                    Text('Price', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: scheme.onSurface)),
+                    const SizedBox(height: 8),
+                    Column(
+                      children: [
+                        TextFormField(
+                          controller: _minController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                          decoration: const InputDecoration(
+                            labelText: 'Min ₹',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _maxController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: false),
+                          decoration: InputDecoration(
+                            labelText: 'Max ₹',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            errorText: _priceMin != null && _priceMax != null && _priceMin! > _priceMax!
+                                ? 'Min is higher than Max'
+                                : null,
+                          ),
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        ),
+                      ],
+                    ),
+                    if (bounds.$1 < bounds.$2)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Projects here: ₹${bounds.$1.round()} - ₹${bounds.$2.round()}',
+                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+            // Pinned footer with viewPadding bottom extra padding
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: (_priceMin != null && _priceMax != null && _priceMin! > _priceMax!)
+                      ? null
+                      : () {
                           final minVal = _minController.text.isEmpty ? null : int.tryParse(_minController.text);
                           final maxVal = _maxController.text.isEmpty ? null : int.tryParse(_maxController.text);
 
                           ref.read(projectPriceMinProvider.notifier).state = minVal;
                           ref.read(projectPriceMaxProvider.notifier).state = maxVal;
-                          ref.read(onlyAvailableProvider.notifier).state = _onlyAvailable;
-                          ref.read(hideBoughtProjectsProvider.notifier).state = _hideBought;
+                          ref.read(selectedCategoryProvider.notifier).state = _selectedType;
+                          ref.read(selectedLevelProvider.notifier).state = _selectedLevel;
                           Navigator.of(context).pop();
                         },
-                        child: Text(_previewCount == 0 ? 'No projects match' : 'Show $_previewCount projects'),
-                      ),
-                    ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_previewCount == 0 ? 'No projects match' : 'Show $_previewCount projects'),
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 16),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-final myPurchasedProjectIdsProvider = Provider<Set<String>>((ref) {
-  final purchasesAsync = ref.watch(myPurchasesProvider);
-  return purchasesAsync.whenData((purchases) {
-    return purchases.map((p) => p.purchase.projectId).toSet();
-  }).valueOrNull ?? const {};
-});
+class _FilterChipTile extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _FilterChipTile({required this.label, required this.selected, required this.onTap});
 
-/// Provider for whether to hide purchased projects in the filter.
-final hideBoughtProjectsProvider = StateProvider<bool>((ref) => false);
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return FilterChip(
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? scheme.onPrimary : scheme.onSurface,
+        ),
+      ),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      selectedColor: scheme.primary,
+      backgroundColor: scheme.surface,
+      side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      visualDensity: VisualDensity.standard,
+      showCheckmark: false,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}

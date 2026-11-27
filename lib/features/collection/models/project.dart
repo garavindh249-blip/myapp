@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../constants/project_constants.dart';
 import 'project_image.dart';
 
 /// A project archive reference (ZIP deliverable uploaded to Telegram).
@@ -40,6 +41,11 @@ class Project {
   final String description;
   final String category;
   final String projectType;
+
+  /// Domain / use-case tag (e.g. E-commerce). Legacy docs without the key
+  /// parse as [defaultProjectDomain].
+  final String domain;
+
   final int price;
   final String websiteUrl;
   final List<String> features;
@@ -99,6 +105,7 @@ class Project {
     required this.description,
     required this.category,
     required this.projectType,
+    this.domain = defaultProjectDomain,
     required this.price,
     required this.websiteUrl,
     required this.features,
@@ -195,6 +202,13 @@ class Project {
     }
   }
 
+  /// Never hard-casts: missing / null / blank → [defaultProjectDomain].
+  static String _parseDomain(Object? raw) {
+    if (raw is! String) return defaultProjectDomain;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? defaultProjectDomain : trimmed;
+  }
+
   /// Builds a Project from a plain map.
   ///
   /// Split out of [fromFirestore] so the model is unit-testable: a
@@ -212,6 +226,7 @@ class Project {
       description: data['description'] as String,
       category: data['category'] as String,
       projectType: data['projectType'] as String,
+      domain: _parseDomain(data['domain']),
       price: (data['price'] as num).toInt(),
       websiteUrl: data['websiteUrl'] as String,
       features: List<String>.from(data['features'] as List<dynamic>),
@@ -254,6 +269,7 @@ class Project {
       'description': description,
       'category': category,
       'projectType': projectType,
+      'domain': domain,
       'price': price,
       'websiteUrl': websiteUrl,
       'features': features,

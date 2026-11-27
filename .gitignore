@@ -9,3 +9,4 @@ lib_backup_before_polish/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
+node_modules/

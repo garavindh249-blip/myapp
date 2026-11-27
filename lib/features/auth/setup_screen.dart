@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:go_router/go_router.dart';
+import '../../core/auth/auth_guard.dart';
+import '../../core/router/app_router.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/loading_view.dart';
@@ -45,6 +49,23 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             college: _collegeController.text,
             department: _departmentController.text,
           );
+
+      if (!mounted) return;
+
+      // A protected action that was waiting behind a brand-new account resumes
+      // now that the profile exists. The action itself is consumed by its own
+      // screen, so this only decides where to land.
+      final pending = ref.read(pendingActionProvider);
+      if (pending?.type == ProtectedActionType.sendMessage) {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) {
+          ref.read(homeTabIndexProvider.notifier).state = 2;
+        }
+      }
+      if (pending?.type == ProtectedActionType.submitRequest) {
+        ref.read(homeTabIndexProvider.notifier).state = 1;
+      }
+      context.go('/home');
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -142,6 +163,69 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                        SizedBox(height: 20),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'By continuing you agree to our ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => context.push('/terms'),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                                child: Text(
+                                  'Terms of Use',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.4,
+                                    color: Theme.of(context).colorScheme.primary,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              ' and ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => context.push('/privacy'),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                                child: Text(
+                                  'Privacy Policy',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.4,
+                                    color: Theme.of(context).colorScheme.primary,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

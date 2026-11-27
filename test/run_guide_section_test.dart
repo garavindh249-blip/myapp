@@ -81,6 +81,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: RunGuideSection(
+              key: const ValueKey('both'),
               runGuideWindows: 'Step 1 - Win',
               runGuideLinux: 'Step 1 - Linux',
             ),
@@ -100,10 +101,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: RunGuideSection(
-              runGuideWindows: '''Step 1 - Run
-\`\`\`
-$codeText
-\`\`\`''',
+              runGuideWindows: 'Step 1 - Run\n```\n${codeText}\n```\n\n',
               runGuideLinux: '',
             ),
           ),

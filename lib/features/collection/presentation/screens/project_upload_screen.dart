@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +19,7 @@ import '../../providers/collection_providers.dart';
 import '../widgets/image_preview_list.dart';
 import '../widgets/project_image_widget.dart'
     show ProjectImageWidget, kFunctionsBaseUrl;
+import '../widgets/run_guide_section.dart';
 
 /// One row of the image list: either already uploaded ([uploaded] set) or a
 /// locally picked image waiting to be uploaded on save.
@@ -72,12 +73,16 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
 
   String? _category;
   String? _type;
+  String _domain = defaultProjectDomain;
   bool _available = true;
   bool _published = true;
   bool _saving = false;
   bool _picking = false;
   bool _pickingCover = false;
   bool _pickingArchive = false;
+  bool _showRunGuidePreview = false;
+  int _runGuideWindowsChars = 0;
+  int _runGuideLinuxChars = 0;
   String? _saveStatus;
 
   /// The project archive (index.zip deliverable).
@@ -94,6 +99,111 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
   /// The preview / screenshot gallery, 0..[maxPreviewImages].
   final _previewEntries = <_ImageEntry>[];
 
+  late final String _initialTitle;
+  late final String _initialShortDescription;
+  late final String _initialDescription;
+  late final String? _initialCategory;
+  late final String? _initialType;
+  late final String _initialDomain;
+  late final String _initialPrice;
+  late final String _initialWebsite;
+  late final String _initialDemoVideoUrl;
+  late final bool _initialAvailable;
+  late final bool _initialPublished;
+  late final ProjectArchive? _initialArchive;
+  late final _ImageEntry? _initialHomeEntry;
+  late final List<_ImageEntry> _initialPreviewEntries;
+  late final String _initialFeatures;
+  late final String _initialTechnologies;
+  late final String _initialRunGuideWindows;
+  late final String _initialRunGuideLinux;
+
+  bool _isDialogShowing = false;
+  bool _forcePop = false;
+
+  bool get _isDirty {
+    if (_titleController.text != _initialTitle) return true;
+    if (_shortDescriptionController.text != _initialShortDescription) return true;
+    if (_descriptionController.text != _initialDescription) return true;
+    if (_category != _initialCategory) return true;
+    if (_type != _initialType) return true;
+    if (_domain != _initialDomain) return true;
+    if (_priceController.text != _initialPrice) return true;
+    if (_websiteController.text != _initialWebsite) return true;
+    if (_demoVideoUrlController.text != _initialDemoVideoUrl) return true;
+    if (_available != _initialAvailable) return true;
+    if (_published != _initialPublished) return true;
+    if (_featuresController.text != _initialFeatures) return true;
+    if (_technologiesController.text != _initialTechnologies) return true;
+    if (_runGuideWindowsController.text != _initialRunGuideWindows) return true;
+    if (_runGuideLinuxController.text != _initialRunGuideLinux) return true;
+
+    if (_archiveBytes != null) return true;
+    if (_archive != _initialArchive) return true;
+
+    if (_homeEntry != _initialHomeEntry) {
+      final h = _homeEntry;
+      final ih = _initialHomeEntry;
+      if (h == null || ih == null) return true;
+      if (h.isPending || ih.isPending) return true;
+      if (h.uploaded?.fileId != ih.uploaded?.fileId) return true;
+    }
+
+    if (_previewEntries.length != _initialPreviewEntries.length) return true;
+    for (int i = 0; i < _previewEntries.length; i++) {
+      final current = _previewEntries[i];
+      final initial = _initialPreviewEntries[i];
+      if (current.isPending || initial.isPending) return true;
+      if (current.uploaded?.fileId != initial.uploaded?.fileId) return true;
+    }
+
+    return false;
+  }
+
+  Future<bool> _onWillPop() async {
+    if (!_isDirty || _forcePop) return true;
+    if (_saving || _picking || _pickingCover || _pickingArchive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please wait while upload or save is in progress.')),
+      );
+      return false;
+    }
+    if (_isDialogShowing) return false;
+
+    _isDialogShowing = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Discard changes?'),
+          content: const Text('You have unsaved changes. Do you want to discard them and leave?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
+      return confirmed ?? false;
+    } finally {
+      _isDialogShowing = false;
+    }
+  }
+
+  void _safePop() {
+    if (GoRouter.maybeOf(context) != null && GoRouter.of(context).canPop()) {
+      context.pop();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +217,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       // initialValue, so fall back to null (owner must re-pick).
       _category = editing.category;
       _type = editing.projectType;
+      _domain = editing.domain;
       _priceController.text = editing.price.toString();
       _websiteController.text = editing.websiteUrl;
       _demoVideoUrlController.text = editing.demoVideo?.url ?? '';
@@ -127,15 +238,52 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       _previewEntries.addAll(editing.galleryImages.map(_ImageEntry.uploaded));
 
       _featuresController.text = editing.features.join(', ');
+      _technologiesController.text = editing.technologies.join(', ');
       _runGuideWindowsController.text = editing.runGuideWindows;
       _runGuideLinuxController.text = editing.runGuideLinux;
+      _runGuideWindowsChars = editing.runGuideWindows.length;
+      _runGuideLinuxChars = editing.runGuideLinux.length;
     } else {
       _category = defaultProjectCategory;
     }
+
+    // Baseline for dirty tracking
+    _initialTitle = _titleController.text;
+    _initialShortDescription = _shortDescriptionController.text;
+    _initialDescription = _descriptionController.text;
+    _initialCategory = _category;
+    _initialType = _type;
+    _initialDomain = _domain;
+    _initialPrice = _priceController.text;
+    _initialWebsite = _websiteController.text;
+    _initialDemoVideoUrl = _demoVideoUrlController.text;
+    _initialAvailable = _available;
+    _initialPublished = _published;
+    _initialArchive = _archive;
+    _initialHomeEntry = _homeEntry;
+    _initialPreviewEntries = List.of(_previewEntries);
+    _initialFeatures = _featuresController.text;
+    _initialTechnologies = _technologiesController.text;
+    _initialRunGuideWindows = _runGuideWindowsController.text;
+    _initialRunGuideLinux = _runGuideLinuxController.text;
+
+    // Listen to controller changes so the character counters stay live.
+    _runGuideWindowsController.addListener(_onRunGuideChanged);
+    _runGuideLinuxController.addListener(_onRunGuideChanged);
+  }
+
+  void _onRunGuideChanged() {
+    if (!mounted) return;
+    setState(() {
+      _runGuideWindowsChars = _runGuideWindowsController.text.length;
+      _runGuideLinuxChars = _runGuideLinuxController.text.length;
+    });
   }
 
   @override
   void dispose() {
+    _runGuideWindowsController.removeListener(_onRunGuideChanged);
+    _runGuideLinuxController.removeListener(_onRunGuideChanged);
     _titleController.dispose();
     _shortDescriptionController.dispose();
     _descriptionController.dispose();
@@ -198,6 +346,15 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         .toList();
     if (items.length > maxMainFeatures) {
       return 'Too many main features (max $maxMainFeatures)';
+    }
+    return null;
+  }
+
+  /// Soft limit: the field accepts more text (so nothing is lost mid-edit) but
+  /// the form refuses to save once either guide exceeds [maxRunGuideChars].
+  String? _validateRunGuide(String? v) {
+    if (v != null && v.length > maxRunGuideChars) {
+      return 'Run guide must be $maxRunGuideChars characters or fewer';
     }
     return null;
   }
@@ -426,6 +583,13 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
   }
 
   void _removeArchive() {
+    final price = int.tryParse(_priceController.text.trim()) ?? 0;
+    if (price > 0) {
+      setState(() {
+        _archiveError = 'Cannot remove ZIP while price is greater than 0. Set price to 0 first or attach a replacement ZIP.';
+      });
+      return;
+    }
     setState(() {
       _archive = null;
       _archiveBytes = null;
@@ -723,6 +887,22 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
       return;
     }
 
+    final price = int.tryParse(_priceController.text.trim()) ?? 0;
+    final hasArchive = _archive != null || _archiveBytes != null;
+    if (price > 0 && !hasArchive) {
+      setState(() {
+        _archiveError = 'A ZIP deliverable is required for paid projects.';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please upload an index.zip file for paid projects')),
+      );
+      return;
+    } else {
+      setState(() {
+        _archiveError = null;
+      });
+    }
+
     setState(() {
       _saving = true;
       _saveStatus = null;
@@ -801,6 +981,7 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         description: _descriptionController.text.trim(),
         category: _category!,
         projectType: _type!,
+        domain: _domain,
         price: int.parse(_priceController.text.trim()),
         websiteUrl: _websiteController.text.trim(),
         features: _featuresController.text
@@ -849,7 +1030,10 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Project saved')));
-        context.pop();
+        setState(() {
+          _forcePop = true;
+        });
+        _safePop();
       }
     } catch (e) {
       debugPrint('Failed to save project: $e');
@@ -872,16 +1056,75 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.editingProject == null ? 'Upload Project' : 'Edit Project',
+    final authAsync = ref.watch(authStateProvider);
+    if (authAsync.isLoading || !authAsync.hasValue) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.editingProject == null ? 'Upload Project' : 'Edit Project',
+          ),
         ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final isOwner = ref.watch(ownerStatusProvider);
+    if (!isOwner) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Access denied. Only project owners can upload or edit projects.'),
+            ),
+          );
+          _safePop();
+        }
+      });
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Access Denied'),
         ),
-      ),
+        body: const Center(
+          child: Text('Redirecting...'),
+        ),
+      );
+    }
+
+    return PopScope(
+      canPop: !_isDirty || _saving || _forcePop,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _onWillPop();
+        if (shouldPop && mounted) {
+          setState(() {
+            _forcePop = true;
+          });
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.editingProject == null ? 'Upload Project' : 'Edit Project',
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: (_saving || _picking || _pickingCover || _pickingArchive)
+                ? null
+                : () async {
+                    if (!_isDirty) {
+                      _safePop();
+                      return;
+                    }
+                    final shouldPop = await _onWillPop();
+                    if (shouldPop && mounted) {
+                      setState(() {
+                        _forcePop = true;
+                      });
+                      _safePop();
+                    }
+                  },
+          ),
+        ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(16),
@@ -958,6 +1201,27 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                     return DropdownMenuItem(value: t, child: Text(t));
                   }).toList(),
                   onChanged: (v) => setState(() => _type = v),
+                ),
+                SizedBox(height: 16),
+                // Domain is REQUIRED for new uploads; legacy edits fall back to the stored value (or 'Other')
+                // so old documents never block saving. DropdownButtonFormField asserts on an unknown
+                // initialValue, which is why the containment guard below exists.
+                DropdownButtonFormField<String>(
+                  initialValue: widget.editingProject != null
+                      ? (projectDomains.contains(_domain) ? _domain : defaultProjectDomain)
+                      : null,
+                  decoration: InputDecoration(
+                    labelText: 'Domain *',
+                    border: OutlineInputBorder(),
+                    hintText: 'Select a domain',
+                  ),
+                  items: projectDomains.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                  validator: (v) {
+                    if (widget.editingProject != null) return null;
+                    if (v == null || v.isEmpty) return 'Please select a domain';
+                    return null;
+                  },
+                  onChanged: (v) => setState(() => _domain = v ?? defaultProjectDomain),
                 ),
                 SizedBox(height: 16),
                 TextFormField(
@@ -1129,33 +1393,97 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
                     OutlinedButton.icon(
                       onPressed: () => _insertStandardGuide(),
                       icon: const Icon(Icons.auto_awesome, size: 16),
-                      label: const Text('Insert standard guide'),
+                      label: const Text('Insert static website guide'),
                     ),
                   ],
                 ),
+                SizedBox(height: 4),
+                Text(
+                  'Only for HTML/CSS/JS projects. Write your own steps for '
+                  'PHP, Flutter or other stacks.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
                 SizedBox(height: 12),
                 _TextFieldRow(
+                  key: const Key('runGuideWindowsField'),
                   label: 'Windows steps',
                   controller: _runGuideWindowsController,
                   minLines: 4,
                   maxLines: 14,
                   hint: 'Step 1 – Extract ZIP Folder ...',
+                  maxLength: maxRunGuideChars,
+                  maxLengthEnforcement: MaxLengthEnforcement.none,
+                  helperText: kRunGuideStepFormatHelper,
+                  validator: _validateRunGuide,
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Start each step with: Step N – Title. Put commands inside ``` fences. Use \'Expected Output\' before an output block.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  '$_runGuideWindowsChars / $maxRunGuideChars characters',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: _runGuideWindowsChars > maxRunGuideChars
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 SizedBox(height: 12),
                 _TextFieldRow(
+                  key: const Key('runGuideLinuxField'),
                   label: 'Ubuntu / Linux steps',
                   controller: _runGuideLinuxController,
                   minLines: 4,
                   maxLines: 14,
                   hint: 'Step 1 - Extract ZIP Folder ...',
+                  maxLength: maxRunGuideChars,
+                  maxLengthEnforcement: MaxLengthEnforcement.none,
+                  helperText: kRunGuideStepFormatHelper,
+                  validator: _validateRunGuide,
                 ),
+                SizedBox(height: 4),
+                Text(
+                  '$_runGuideLinuxChars / $maxRunGuideChars characters',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: _runGuideLinuxChars > maxRunGuideChars
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: 4),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Preview'),
+                  subtitle: const Text(
+                    'Show the guide exactly as students will see it.',
+                  ),
+                  value: _showRunGuidePreview,
+                  onChanged: (value) =>
+                      setState(() => _showRunGuidePreview = value),
+                ),
+                if (_showRunGuidePreview)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        _runGuideWindowsController,
+                        _runGuideLinuxController,
+                      ]),
+                      builder: (context, _) => RunGuideSection(
+                        runGuideWindows: _runGuideWindowsController.text,
+                        runGuideLinux: _runGuideLinuxController.text,
+                      ),
+                    ),
+                  ),
                 SizedBox(height: 16),
                 if (_saveStatus != null) ...[
                   Text(_saveStatus!),
@@ -1181,8 +1509,9 @@ class _ProjectUploadScreenState extends ConsumerState<ProjectUploadScreen> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 /// Single-slot picker for the project's cover image.
@@ -1307,18 +1636,25 @@ class _CoverPicker extends StatelessWidget {
 class _TextFieldRow extends StatelessWidget {
   final String label;
   final String? hint;
+  final String? helperText;
   final TextEditingController? controller;
   final String? Function(String?)? validator;
   final int? minLines;
   final int? maxLines;
+  final int? maxLength;
+  final MaxLengthEnforcement? maxLengthEnforcement;
 
   const _TextFieldRow({
+    super.key,
     required this.label,
     this.hint,
+    this.helperText,
     this.controller,
     this.validator,
     this.minLines,
     this.maxLines = 1,
+    this.maxLength,
+    this.maxLengthEnforcement,
   });
 
   @override
@@ -1341,7 +1677,13 @@ class _TextFieldRow extends StatelessWidget {
           validator: validator,
           minLines: minLines,
           maxLines: maxLines,
-          decoration: InputDecoration(hintText: hint ?? 'e.g. ...'),
+          maxLength: maxLength,
+          maxLengthEnforcement: maxLengthEnforcement,
+          decoration: InputDecoration(
+            hintText: hint ?? 'e.g. ...',
+            helperText: helperText,
+            helperMaxLines: 3,
+          ),
         ),
       ],
     );

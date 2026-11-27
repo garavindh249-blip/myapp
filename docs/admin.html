@@ -214,6 +214,7 @@
     .selftest-result { padding: 8px 12px; border-radius: 6px; margin-top: 8px; font-size: 13px; }
     .selftest-pass { background: #DCFCE7; color: #16A34A; }
     .selftest-fail { background: #FEF2F2; color: #DC2626; }
+      .editor-inert #editorFormBody { pointer-events: none; opacity: 0.6; }
   </style>
 </head>
 <body>
@@ -286,6 +287,7 @@
         <div id="progressDetails" class="progress-details"></div>
       </div>
 
+      <div id="editorFormBody">
       <input type="hidden" id="editProjectId" />
 
       <!-- Title -->
@@ -332,6 +334,22 @@
             <option value="Final Year Project">Final Year Project</option>
           </select>
           <div id="eType" class="form-error"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Domain *</label>
+          <select id="fDomain" class="form-select">
+            <option value="" disabled selected>Select a domain</option>
+            <option value="E-commerce">E-commerce</option>
+            <option value="Portfolio">Portfolio</option>
+            <option value="Education & Campus">Education & Campus</option>
+            <option value="Healthcare">Healthcare</option>
+            <option value="Finance & Tracker">Finance & Tracker</option>
+            <option value="Food & Delivery">Food & Delivery</option>
+            <option value="Social & Chat">Social & Chat</option>
+            <option value="Management System">Management System</option>
+            <option value="Other">Other</option>
+          </select>
+          <div id="eDomain" class="form-error"></div>
         </div>
       </div>
 
@@ -411,6 +429,7 @@
         <input id="fZip" type="file" accept=".zip,application/zip" style="display:none" />
         <button id="btnPickZip" class="btn-pick" type="button">Select ZIP file</button>
         <div id="zipInfo" class="zip-info" style="display:none"></div>
+        <div id="zipNameInfo" class="form-hint" style="display:none;margin-top:4px"></div>
         <div id="eZip" class="form-error"></div>
       </div>
 
@@ -429,6 +448,28 @@
         <div id="eFeatures" class="form-error"></div>
         <div id="featuresPreview" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px"></div>
       </div>
+
+      <!-- Run guides -->
+      <div class="form-group">
+        <div class="section-title">How to Run — Guides</div>
+        <div class="section-desc">Instructions students follow after downloading the ZIP. Optional but recommended for static websites.</div>
+        <button id="btnInsertGuide" class="btn-pick" type="button" style="margin-bottom:10px;font-size:13px;padding:7px 14px;">
+          <span>⚡</span> Insert standard run guide
+        </button>
+        <div id="insertGuideHint" class="form-hint" style="margin-bottom:10px;">
+          Fills both guides using the archive file name for <code>[FOLDER]</code>. Overwrites any existing text unless confirmed.
+        </div>
+        <label class="form-label">Windows steps</label>
+        <textarea id="fRunGuideWindows" class="form-textarea" maxlength="10000" rows="8" placeholder="Step 1 – Extract ZIP Folder ..."></textarea>
+        <div id="rwCount" class="char-counter"><span id="rwCountNum">0</span>/10000</div>
+        <div id="eRunGuideWindows" class="form-error"></div>
+        <div style="height:10px"></div>
+        <label class="form-label">Ubuntu / Linux steps</label>
+        <textarea id="fRunGuideLinux" class="form-textarea" maxlength="10000" rows="8" placeholder="Step 1 - Extract ZIP Folder ..."></textarea>
+        <div id="rlCount" class="char-counter"><span id="rlCountNum">0</span>/10000</div>
+        <div id="eRunGuideLinux" class="form-error"></div>
+      </div>
+      </div><!-- /editorFormBody -->
     </div>
 
     <div class="modal-footer">
@@ -500,6 +541,7 @@ const db = firebase.firestore();
 // ═══════════════════════════════════════════════════════════
 const ADMIN_EMAILS = ['garavindh249@gmail.com', 'testing1213@gmail.com'];
 const PROJECT_CATEGORIES = ['Template', 'Web Project', 'Android App'];
+const PROJECT_DOMAINS = ['E-commerce', 'Portfolio', 'Education & Campus', 'Healthcare', 'Finance & Tracker', 'Food & Delivery', 'Social & Chat', 'Management System', 'Other'];
 const CATEGORY_LABELS = { Template: 'Template', 'Web Project': 'Web App', 'Web App (Dart)': 'Web App', PHP: 'Web App', 'Android App': 'Android App', 'Mobile App': 'Android App' };
 const MAX_PREVIEW_IMAGES = 8;
 const MAX_MAIN_FEATURES = 20;
@@ -516,6 +558,75 @@ const IMG_TIMEOUT_MS = 60000;
 const ZIP_TIMEOUT_MS = 5 * 60 * 1000;
 const K_FUNCTIONS_BASE_URL = 'https://wrqyamizvkvrkwifcbjv.functions.supabase.co/functions/v1';
 
+// Standard "how to run" guide text — mirrors kStandardRunGuideWindows /
+// kStandardRunGuideLinux from lib/constants/project_constants.dart.
+// [INDEX.ZIP] and [FOLDER] are substituted at insert-time from the archive name.
+const K_STANDARD_RUN_GUIDE_WINDOWS = `Step 1 – Extract ZIP Folder
+1. Right-click [INDEX.ZIP].
+2. Select Extract All.
+3. Open the extracted [FOLDER] folder.
+4. Click Extract.
+
+Step 2 – Open Project in VS Code
+1. Open VS Code.
+2. Click File → Open Folder.
+3. Select the extracted [FOLDER] folder.
+4. Click Select Folder.
+
+Step 3 – Open Terminal
+Press:
+Ctrl + \`
+
+Step 4 – Run Project
+Type this command
+
+python -m http.server 8000
+
+Expected Output
+Serving HTTP on :: port 8000
+
+Step 5 – Open Browser
+1. Open any browser.
+2. Go to http://localhost:8000.`;
+
+const K_STANDARD_RUN_GUIDE_LINUX = `Ubuntu / Linux terminal commands
+
+Step 1 - Extract ZIP Folder
+\`\`\`
+unzip [INDEX.ZIP]
+\`\`\`
+
+Step 2 - Open Project Folder
+\`\`\`
+cd [FOLDER]
+\`\`\`
+
+Step 3 - Open VS Code
+\`\`\`
+code .
+\`\`\`
+
+Step 4 - Check Python
+\`\`\`
+python3 --version
+\`\`\`
+
+Step 5 - Run Project
+\`\`\`
+python3 -m http.server 8000
+\`\`\`
+
+Expected Output
+\`\`\`
+Serving HTTP on 0.0.0.0 port 8000
+\`\`\`
+
+Step 6 - Open Browser
+\`\`\`
+http://localhost:8000
+\`\`\``;
+const MAX_RUN_GUIDE_CHARS = 10000;
+
 // ═══════════════════════════════════════════════════════════
 // State
 // ═══════════════════════════════════════════════════════════
@@ -524,6 +635,7 @@ let allProjects = [];
 let currentFilter = '';
 let currentSearch = '';
 let editingProject = null;
+let saving = false;   // lock: blocks open/close/add while a save is in flight
 let coverEntry = null;       // { fileId?, thumbFileId?, fileName?, size?, localFull?, localThumb? }
 let previewEntries = [];     // same shape per entry
 let zipEntry = null;         // { fileId?, fileName?, size?, bytes? }
@@ -840,12 +952,18 @@ async function fetchWithToken(url, options = {}) {
 }
 
 async function uploadImageBytes(bytes, originalName) {
+  // Null-safe: a missing/empty buffer used to throw
+  // "Cannot read properties of undefined (reading 'length')" inside isPngBytes.
+  if (!bytes || typeof bytes.byteLength !== 'number' || bytes.byteLength === 0) {
+    throw new Error('Cover/preview image bytes are missing or empty. Re-select the image and try again.');
+  }
+  const safeName = (originalName && String(originalName).trim()) || 'image.jpg';
   const mime = isPngBytes(bytes) ? 'image/png' : 'image/jpeg';
   const ext = mime === 'image/png' ? 'png' : 'jpg';
-  const dot = originalName.lastIndexOf('.');
-  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
+  const dot = safeName.lastIndexOf('.');
+  const base = dot > 0 ? safeName.substring(0, dot) : safeName;
   const fileName = base + '.' + ext;
-  console.log('[uploadImageBytes]', { name: originalName, mime, size: bytes.byteLength, fileName });
+  console.log('[uploadImageBytes]', { name: safeName, mime, size: bytes.byteLength, fileName });
   const form = new FormData();
   form.append('file', new Blob([bytes], { type: mime }), fileName);
   const url = K_FUNCTIONS_BASE_URL + '/telegram-upload';
@@ -856,24 +974,24 @@ async function uploadImageBytes(bytes, originalName) {
     return data.fileId;
   } catch (err) {
     // Distinguish CORS/network errors from HTTP errors
-    if (err.message.startsWith('HTTP')) {
+    if (err.message && err.message.startsWith('HTTP')) {
       // HTTP error — relay the full status + body from the function
       throw err;
     }
     // Network / CORS error — give a helpful diagnosis
     console.error('[uploadImageBytes FAILED]', {
-      name: originalName,
+      name: safeName,
       mime,
-      size: bytes.byteLength,
+      size: bytes?.byteLength,
       url,
       error: err.name,
       message: err.message,
       stack: err.stack,
     });
-    if (err.name === 'TypeError' && err.message.includes('Failed to fetch')) {
-      throw new Error('Network/CORS error uploading "' + originalName + '". Check the browser DevTools console (Network tab) for the real cause — likely a CORS preflight failure or the Supabase Edge Function is unreachable from this origin.');
+    if (err.name === 'TypeError' && String(err.message || '').includes('Failed to fetch')) {
+      throw new Error('Network/CORS error uploading "' + safeName + '". Check the browser DevTools console (Network tab) for the real cause — likely a CORS preflight failure or the Supabase Edge Function is unreachable from this origin.');
     }
-    throw new Error('Upload failed: ' + err.message);
+    throw new Error('Upload failed: ' + (err.message || String(err)));
   }
 }
 
@@ -1100,6 +1218,20 @@ function renderProjects() {
     meta.appendChild(availBadge);
     meta.appendChild(zipBadge);
 
+    // Show zip file name + derived folder name on the card (E)
+    if (hasZip) {
+      const zipName = proj.archive.fileName || 'index.zip';
+      const folderName = zipName.toLowerCase().endsWith('.zip')
+        ? zipName.slice(0, -4)
+        : zipName;
+      const zipMeta = document.createElement('div');
+      zipMeta.className = 'form-hint';
+      zipMeta.style.cssText = 'margin:0 0 8px;font-size:12px;color:var(--muted);';
+      zipMeta.textContent = 'ZIP: ' + zipName + ' → folder: ' + (folderName || 'index');
+      // inserted after meta below
+      meta._zipMeta = zipMeta;
+    }
+
     const actions = document.createElement('div');
     actions.className = 'card-actions';
 
@@ -1140,6 +1272,7 @@ function renderProjects() {
     body.appendChild(titleEl);
     body.appendChild(priceEl);
     body.appendChild(meta);
+    if (meta._zipMeta) body.appendChild(meta._zipMeta);
     body.appendChild(actions);
     card.appendChild(body);
     projectsList.appendChild(card);
@@ -1163,6 +1296,7 @@ $('filterChips').addEventListener('click', e => {
 // Editor: open / close / reset
 // ═══════════════════════════════════════════════════════════
 function openEditor(project) {
+  if (saving) return;
   editingProject = project || null;
   $('editProjectId').value = project ? project.id : '';
   $('editorTitle').textContent = project ? 'Edit Project' : 'Upload Project';
@@ -1174,6 +1308,8 @@ function openEditor(project) {
   const catVal = project?.category || 'Web Project';
   $('fCategory').value = PROJECT_CATEGORIES.includes(catVal) ? catVal : catVal;
   $('fType').value = project?.projectType || 'School Project';
+  const domainVal = project?.domain || 'Other';
+  $('fDomain').value = PROJECT_DOMAINS.includes(domainVal) ? domainVal : 'Other';
   $('fPrice').value = project?.price != null ? String(project.price) : '';
   $('fWebsite').value = project?.websiteUrl || '';
   $('fDemoVideo').value = project?.demoVideo?.url || '';
@@ -1181,8 +1317,11 @@ function openEditor(project) {
   $('fPublished').checked = project?.published ?? true;
   $('fTechnologies').value = (project?.technologies || []).join(', ');
   $('fFeatures').value = (project?.features || []).join(', ');
+  $('fRunGuideWindows').value = project?.runGuideWindows || '';
+  $('fRunGuideLinux').value = project?.runGuideLinux || '';
   updateCharCounts();
   updateFeaturePreview();
+  updateRunGuideCounters();
   updateCategoryHint();
 
   document.querySelectorAll('.form-error').forEach(e => { e.textContent = ''; e.classList.remove('visible'); });
@@ -1222,6 +1361,7 @@ function openEditor(project) {
 }
 
 function closeEditor() {
+  if (saving) return;
   editorOverlay.classList.remove('open');
   editingProject = null;
   coverEntry = null;
@@ -1279,6 +1419,18 @@ function validateForm() {
   if (!validateField('fWebsite', v => vHttpUrl(v))) ok = false;
   if (!validateField('fDemoVideo', v => vHttpUrl(v))) ok = false;
   if (!validateField('fTechnologies', v => vNonEmpty(v))) ok = false;
+  if (!editingProject) {
+    if (!$('fDomain').value) {
+      $('eDomain').textContent = 'Please select a domain';
+      $('eDomain').classList.add('visible');
+      $('fDomain').classList.add('error');
+      ok = false;
+    } else {
+      $('eDomain').textContent = '';
+      $('eDomain').classList.remove('visible');
+      $('fDomain').classList.remove('error');
+    }
+  }
   const featureItems = $('fFeatures').value.split(',').map(s => s.trim()).filter(Boolean);
   if (featureItems.length > MAX_MAIN_FEATURES) {
     $('eFeatures').textContent = 'Too many main features (max ' + MAX_MAIN_FEATURES + ')';
@@ -1639,6 +1791,8 @@ function renderZipSection() {
   if (!zipEntry) {
     info.style.display = 'none';
     btn.style.display = 'inline-flex';
+    const nameEl = $('zipNameInfo');
+    if (nameEl) nameEl.style.display = 'none';
     return;
   }
   const isSaved = !!zipEntry.fileId;
@@ -1648,6 +1802,13 @@ function renderZipSection() {
   info.textContent = 'Archive: ' + name + ' (' + formatBytes(size) + ')';
   info.style.display = 'block';
   btn.style.display = 'none';
+  // Show derived folder name (ZIP name without .zip extension)
+  const nameEl = $('zipNameInfo');
+  if (nameEl) {
+    const folder = name.replace(/\.zip$/i, '');
+    nameEl.textContent = 'Extracts to folder: ' + (folder || 'index');
+    nameEl.style.display = 'block';
+  }
   // Remove old remove button if any
   const oldBtn = $('btnRemoveZip');
   if (oldBtn) oldBtn.remove();
@@ -1670,7 +1831,46 @@ function renderZipSection() {
   info.appendChild(rmBtn);
 }
 
-// ZIP remove confirmation handlers
+// ═══════════════════════════════════════════════════════════
+// Run guide helpers
+// ═══════════════════════════════════════════════════════════
+function updateRunGuideCounters() {
+  const wc = $('fRunGuideWindows').value.length;
+  const lc = $('fRunGuideLinux').value.length;
+  $('rwCountNum').textContent = wc;
+  $('rlCountNum').textContent = lc;
+  $('rwCount').className = 'char-counter' + (wc > MAX_RUN_GUIDE_CHARS ? ' over' : '');
+  $('rlCount').className = 'char-counter' + (lc > MAX_RUN_GUIDE_CHARS ? ' over' : '');
+}
+$('fRunGuideWindows').addEventListener('input', updateRunGuideCounters);
+$('fRunGuideLinux').addEventListener('input', updateRunGuideCounters);
+
+function insertStandardGuide() {
+  const archiveName = zipEntry?.fileName || null;
+  const folderName = archiveName && archiveName.endsWith('.zip')
+    ? archiveName.substring(0, archiveName.length - 4)
+    : 'index';
+  const windowsGuide = K_STANDARD_RUN_GUIDE_WINDOWS
+    .replace(/\[INDEX\.ZIP\]/g, archiveName || 'index.zip')
+    .replace(/\[FOLDER\]/g, folderName);
+  const linuxGuide = K_STANDARD_RUN_GUIDE_LINUX
+    .replace(/\[INDEX\.ZIP\]/g, archiveName || 'index.zip')
+    .replace(/\[FOLDER\]/g, folderName);
+
+  const hasExistingWindows = $('fRunGuideWindows').value.trim().length > 0;
+  const hasExistingLinux = $('fRunGuideLinux').value.trim().length > 0;
+  const existingLabels = [];
+  if (hasExistingWindows) existingLabels.push('Windows');
+  if (hasExistingLinux) existingLabels.push('Linux');
+
+  if (existingLabels.length > 0) {
+    if (!confirm('This will replace ' + existingLabels.join(' and ') + ' steps. Continue?')) return;
+  }
+  $('fRunGuideWindows').value = windowsGuide;
+  $('fRunGuideLinux').value = linuxGuide;
+  updateRunGuideCounters();
+}
+$('btnInsertGuide').addEventListener('click', insertStandardGuide);
 $('btnZipRemoveCancel').addEventListener('click', () => confirmZipRemove.classList.remove('open'));
 $('btnZipRemoveConfirm').addEventListener('click', () => {
   confirmZipRemove.classList.remove('open');
@@ -1803,13 +2003,29 @@ function hideProgress() {
 // ═══════════════════════════════════════════════════════════
 // Upload sequence
 // ═══════════════════════════════════════════════════════════
-async function finishSave(isNew, steps) {
+async function finishSave(isNew, steps, targetId, sessionProject, snapWebsite, snapTitle, snapData) {
   showProgress('Saving to Firestore...', 95, steps);
-  await saveToFirestore(isNew);
+  const savedDocId = await saveToFirestore(isNew, steps, targetId, snapWebsite, snapTitle, snapData);
   steps.push({ status: 'done', text: 'Project saved successfully' });
   renderProgressSteps(steps);
   showProgress('Done!', 100, steps);
-  setTimeout(() => { closeEditor(); loadProjects(); }, 1000);
+  // Verify write: read back and compare websiteUrl against the snapshot taken at save start.
+  try {
+    const verified = await db.collection('projects').doc(savedDocId).get();
+    const backUrl  = verified.data()?.websiteUrl ?? '';
+    if (backUrl !== snapWebsite) {
+      console.warn(`[SAVE VERIFY] URL mismatch — snap=${snapWebsite} back=${backUrl}`);
+      showProgress('Warning: saved URL differs from input. Verify in Firestore.', 100, [...steps, { status: 'fail', text: `URL mismatch: expected "${snapWebsite}" got "${backUrl}"` }]);
+      setTimeout(() => { if (editingProject === sessionProject) { closeEditor(); loadProjects(); } else { loadProjects(); } }, 1500);
+      return;
+    }
+  } catch (verErr) {
+    console.warn('[SAVE VERIFY] could not verify:', verErr);
+  }
+  setTimeout(() => { if (editingProject === sessionProject) { closeEditor(); loadProjects(); } else { loadProjects(); } /* session changed — skip close */
+    const label = isNew ? `New project "${snapTitle}" (${savedDocId}) saved!` : `Project "${snapTitle}" (${savedDocId}) updated!`;
+    showProgress(label, 100, [...steps, { status: 'done', text: label }]);
+  }, 600);
 }
 
 function renderProgressSteps(steps) {
@@ -1821,68 +2037,109 @@ function renderProgressSteps(steps) {
 }
 
 async function saveProject() {
+  if (saving) return;
   if (!validateForm()) return;
   const isNew = !editingProject;
-  const steps = [];
+  // ── SNAPSHOT: capture target ID and full docData BEFORE any async work.
+  //     This eliminates the race where openEditor(B) overwrites editingProject
+  //     while A's uploads are still running.
+  const targetId       = isNew ? null : editingProject.id;
+  // Capture the project being saved BEFORE any await. If another editor opens
+// during the long upload pipeline, `editingProject` will point at B — comparing
+// against this snapshot lets us know whether A is still the active session.
+  const sessionProject = editingProject; // null for new-project saves
+  const snapTitle      = $('fTitle').value.trim();
+  const snapWebsite    = $('fWebsite').value.trim();
+  const snapShortDesc  = $('fShortDesc').value.trim();
+  const snapDesc       = $('fDescription').value.trim();
+  const snapCategory   = $('fCategory').value;
+  const snapType       = $('fType').value;
+  const snapDomain     = $('fDomain').value;
+  const snapPrice      = parseInt($('fPrice').value.trim(), 10);
+  const snapTechRaw    = $('fTechnologies').value;
+  const snapFeaturesRaw= $('fFeatures').value;
+  const snapWGWin      = $('fRunGuideWindows').value.trim();
+  const snapWGLin      = $('fRunGuideLinux').value.trim();
+  const snapAvailable  = $('fAvailable').checked;
+  const snapPublished  = $('fPublished').checked;
+  const snapDemoVideo  = $('fDemoVideo').value.trim();
 
-  showProgress('Preparing uploads...', 0, []);
+  // Deduplicate features (case-insensitive), same logic as Dart fold
+  const snapFeatures = (() => {
+    const seen = new Set();
+    const out = [];
+    for (const f of snapFeaturesRaw.split(',').map(s => s.trim()).filter(Boolean)) {
+      const k = f.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(f); }
+    }
+    return out;
+  })();
+  const snapTechnologies = snapTechRaw.split(',').map(s => s.trim()).filter(Boolean);
+  const snapDemoVideoObj = snapDemoVideo ? { type: 'link', url: snapDemoVideo } : null;
+  // Preserve original createdAt from editingProject for edits
+  const snapCreatedAt = editingProject?.createdAt;
+
+  saving = true;
+  editorOverlay.classList.add('editor-inert');
+  document.getElementById('editorFormBody').setAttribute('inert', '');
+  const btn = $('btnSave');
+  const origLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  document.querySelectorAll('#btnAdd, #btnCancel, #btnCloseEditor').forEach(b => b.disabled = true);
 
   try {
+    const steps = [];
+    showProgress('Preparing uploads...', 0, []);
+
     // 1. Cover: full then thumb
     showProgress('Uploading cover image (full resolution)...', 10, []);
     let coverFullId = null, coverThumbId = null;
 
-    // Guard: ensure we have valid bytes to upload OR an existing fileId
     if (!coverEntry || (!coverEntry.localFull && !coverEntry.fileId)) {
       throw new Error('No cover image selected. Please upload a cover image before saving.');
     }
-
-    // Skip upload if using existing uploaded image (has fileId already)
-    if (coverEntry.localFull) {
-      try {
-        coverFullId = await Promise.race([uploadImageBytes(coverEntry.localFull, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
-      } catch (err) { coverEntry._errFull = err.message; }
+    if (coverEntry.localFull && coverEntry.localFull.byteLength > 0) {
+      try { coverFullId = await Promise.race([uploadImageBytes(coverEntry.localFull, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+      catch (err) { coverEntry._errFull = err.message; }
     } else {
       coverFullId = coverEntry.fileId;
     }
-
-    if (coverFullId && coverEntry.localThumb) {
+    if (coverFullId && coverEntry.localThumb && coverEntry.localThumb.byteLength > 0) {
       showProgress('Uploading cover thumbnail...', 30, [{ status: 'done', text: 'Cover full: uploaded' }]);
-      try {
-        coverThumbId = await Promise.race([uploadImageBytes(coverEntry.localThumb, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]);
-      } catch (err) { coverEntry._errThumb = err.message; }
+      try { coverThumbId = await Promise.race([uploadImageBytes(coverEntry.localThumb, coverEntry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
+      catch (err) { coverEntry._errThumb = err.message; }
     } else {
       coverThumbId = coverEntry.thumbFileId || coverEntry.fileId;
     }
-
-    if (!coverFullId || !coverThumbId) throw new Error('Cover image upload failed. ' + (coverEntry._errFull || coverEntry._errThumb || 'Check your connection and try again.'));
+    if (!coverFullId || !coverThumbId) throw new Error('Cover image upload failed. ' + (coverEntry._errFull || coverEntry._errThumb || 'No valid cover image data available. Check your connection and try again.'));
     coverEntry.fileId = coverFullId;
     coverEntry.thumbFileId = coverThumbId;
     coverEntry.size = coverEntry.localFull ? coverEntry.localFull.byteLength : coverEntry.size;
     steps.push({ status: 'done', text: 'Cover: ' + (coverEntry.fileName || '') });
     renderProgressSteps(steps);
 
-    // 2. Previews (only re-upload if new bytes were provided)
+    // 2. Previews
     for (let i = 0; i < previewEntries.length; i++) {
       const entry = previewEntries[i];
-      if (!entry.localFull && !entry.fileId) continue; // Skip entries without valid image data
+      if (!entry.localFull && !entry.fileId) continue;
       showProgress('Uploading preview ' + (i + 1) + ' of ' + previewEntries.length + ' (full)...', 35 + Math.round(i * 30 / Math.max(1, previewEntries.length)), steps);
       let fullId = null, thumbId = null;
-      if (entry.localFull) {
+      if (entry.localFull && entry.localFull.byteLength > 0) {
         try { fullId = await Promise.race([uploadImageBytes(entry.localFull, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
         catch (err) { entry._errFull = err.message; }
       } else {
         fullId = entry.fileId;
       }
       if (fullId) {
-        if (entry.localThumb) {
+        if (entry.localThumb && entry.localThumb.byteLength > 0) {
           try { thumbId = await Promise.race([uploadImageBytes(entry.localThumb, entry.fileName), timeoutPromise(IMG_TIMEOUT_MS)]); }
           catch (err) { entry._errThumb = err.message; }
         } else {
           thumbId = entry.thumbFileId || entry.fileId;
         }
       }
-      if (!fullId || !thumbId) throw new Error('Preview "' + (entry.fileName || '') + '" upload failed.');
+      if (!fullId || !thumbId) throw new Error('Preview "' + (entry.fileName || '') + '" upload failed. ' + (entry._errFull || entry._errThumb || ''));
       entry.fileId = fullId;
       entry.thumbFileId = thumbId;
       entry.size = entry.localFull ? entry.localFull.byteLength : entry.size;
@@ -1905,7 +2162,6 @@ async function saveProject() {
             steps.pop();
             steps.push({ status: 'done', text: 'Archive: ' + (zipEntry.fileName || 'index.zip') });
             renderProgressSteps(steps);
-            await finishSave(isNew, steps);
           } catch (e) {
             hideProgress();
             alert('Archive upload failed after retry: ' + e.message);
@@ -1920,13 +2176,37 @@ async function saveProject() {
       renderProgressSteps(steps);
     }
 
-    await finishSave(isNew, steps);
+    // Post-upload snapshot: captures newly-assigned fileId(s) after upload resolves.
+    // Race-guarded by `saving`: openEditor cannot have mutated coverEntry/previewEntries/zipEntry
+    // while this await window ran, because the `if (saving) return` guard fires first.
+    const snapCoverEntryFinal  = coverEntry     ? { ...coverEntry     } : null;
+    const snapPreviewEntriesFinal = previewEntries.map(e => ({ ...e }));
+    const snapZipEntryFinal    = zipEntry       ? { ...zipEntry       } : null;
+    await finishSave(isNew, steps, targetId, sessionProject, snapWebsite, snapTitle, {
+      title: snapTitle, shortDesc: snapShortDesc, desc: snapDesc,
+      category: snapCategory, type: snapType, price: snapPrice,
+      website: snapWebsite, domain: snapDomain, features: snapFeatures,
+      technologies: snapTechnologies,
+      demoVideo: snapDemoVideoObj,
+      coverEntry: snapCoverEntryFinal,
+      previewEntries: snapPreviewEntriesFinal,
+      zipEntry: snapZipEntryFinal,
+      runGuideWindows: snapWGWin, runGuideLinux: snapWGLin,
+      available: snapAvailable, published: snapPublished,
+      createdAt: snapCreatedAt,
+    });
   } catch (err) {
     hideProgress();
     console.error('[saveProject FAILED]', err);
-    // Show the full error chain in the alert so the user sees the real cause
     const detail = err?.details || err?.message || String(err);
     alert('Save failed:\n\n' + detail + '\n\nCheck the browser DevTools Console (F12) for detailed logs.');
+  } finally {
+    saving = false;
+    document.getElementById('editorFormBody').removeAttribute('inert');
+  editorOverlay.classList.remove('editor-inert');
+    btn.disabled = false;
+    btn.textContent = origLabel;
+    document.querySelectorAll('#btnAdd, #btnCancel, #btnCloseEditor').forEach(b => b.disabled = false);
   }
 }
 
@@ -1935,82 +2215,71 @@ $('btnSave').addEventListener('click', saveProject);
 // ═══════════════════════════════════════════════════════════
 // Firestore persistence — mirrors Dart's toFirestore exactly
 // ═══════════════════════════════════════════════════════════
-async function saveToFirestore(isNew) {
+async function saveToFirestore(isNew, steps, targetId, snapWebsite, snapTitle, snapData) {
   const now = new Date();
   const ts = firebase.firestore.Timestamp.fromDate(now);
 
   const coverImg = {
-    fileId: coverEntry.fileId,
-    thumbFileId: coverEntry.thumbFileId,
-    fileName: coverEntry.fileName,
-    size: coverEntry.size,
+    fileId: snapData.coverEntry?.fileId,
+    thumbFileId: snapData.coverEntry?.thumbFileId,
+    fileName: snapData.coverEntry?.fileName,
+    size: snapData.coverEntry?.size,
   };
-  const previewImgs = previewEntries.map(e => ({
+  const previewImgs = (snapData.previewEntries || []).map(e => ({
     fileId: e.fileId,
     thumbFileId: e.thumbFileId,
     fileName: e.fileName,
     size: e.size,
   }));
-  // Legacy mirror: cover first, then previews (same as Dart's Project.legacyImageMirror)
   const images = [coverImg, ...previewImgs].map(i => ({ fileId: i.fileId, thumbFileId: i.thumbFileId, fileName: i.fileName, size: i.size }));
 
-  // Features: split, trim, case-insensitive deduplicate (same as Dart fold)
-  const featuresRaw = $('fFeatures').value;
-  const features = featuresRaw.split(',').map(s => s.trim()).filter(Boolean);
-  const seen = new Set();
-  const uniqueFeatures = [];
-  for (const f of features) {
-    const key = f.toLowerCase();
-    if (!seen.has(key)) { seen.add(key); uniqueFeatures.push(f); }
-  }
-
-  const technologies = $('fTechnologies').value.split(',').map(s => s.trim()).filter(Boolean);
-  const demoVideoUrl = $('fDemoVideo').value.trim();
-  const demoVideo = demoVideoUrl ? { type: 'link', url: demoVideoUrl } : null;
-
-  // Archive — same rule: omit key when absent on create, delete key on edit when removed
-  // matches Dart's `if (archive != null) 'archive': ...` and FieldValue.delete() pattern
   let archiveData = null;
   if (zipEntry?.fileId) {
     archiveData = { fileId: zipEntry.fileId, fileName: zipEntry.fileName || 'index.zip', size: zipEntry.size, mime: 'application/zip' };
   }
 
+  // All values come from the snapshot taken at save start — never from editingProject or live DOM.
   const docData = {
-    title: $('fTitle').value.trim(),
-    shortDescription: $('fShortDesc').value.trim(),
-    description: $('fDescription').value.trim(),
-    category: $('fCategory').value,
-    projectType: $('fType').value,
-    price: parseInt($('fPrice').value.trim(), 10),
-    websiteUrl: $('fWebsite').value.trim(),
-    features: uniqueFeatures,
-    technologies: technologies,
-    images: images,
-    homeImage: { ...coverImg },
-    previewImages: previewImgs,
+    title:               snapData.title,
+    shortDescription:    snapData.shortDesc,
+    description:         snapData.desc,
+    category:            snapData.category,
+    projectType:         snapData.type,
+    domain:              snapData.domain,
+    price:               snapData.price,
+    websiteUrl:          snapData.website,
+    features:            snapData.features,
+    technologies:        snapData.technologies,
+    images,
+    homeImage:           { ...coverImg },
+    previewImages:       previewImgs,
     hasExplicitPreviews: true,
-    demoVideo: demoVideo,
-    available: $('fAvailable').checked,
-    published: $('fPublished').checked,
-    createdBy: currentUser.uid,
-    createdAt: isNew ? ts : (editingProject.createdAt || ts),
-    updatedAt: ts,
+    demoVideo:           snapData.demoVideo,
+    runGuideWindows:     snapData.runGuideWindows,
+    runGuideLinux:       snapData.runGuideLinux,
+    available:           snapData.available,
+    published:           snapData.published,
+    createdBy:           currentUser.uid,
+    createdAt:           isNew ? ts : (snapData.createdAt || ts),
+    updatedAt:           ts,
   };
-
   if (archiveData) {
     docData.archive = archiveData;
   } else if (!isNew && editingProject) {
-    // On edit, explicitly delete the archive field if it previously existed
-    // This ensures a removed ZIP is really gone from Firestore (merge semantics)
     docData.archive = firebase.firestore.FieldValue.delete();
   }
 
+  let docId;
   if (isNew) {
-    await db.collection('projects').add(docData);
+    const added = await db.collection('projects').add(docData);
+    docId = added.id;
+    console.log(`[SAVE] ADD → ${docId}  websiteUrl=${JSON.stringify(docData.websiteUrl)}  title=${JSON.stringify(docData.title)}`);
   } else {
-    // Merge write: preserves any unknown fields on the existing document
-    await db.collection('projects').doc(editingProject.id).update(docData);
+    docId = targetId;
+    await db.collection('projects').doc(docId).update(docData);
+    console.log(`[SAVE] UPDATE ${docId}  websiteUrl=${JSON.stringify(docData.websiteUrl)}  title=${JSON.stringify(docData.title)}`);
   }
+  return docId;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -2052,6 +2321,7 @@ function dryRun() {
     description: $('fDescription').value.trim(),
     category: $('fCategory').value,
     projectType: $('fType').value,
+    domain: $('fDomain').value,
     price: parseInt($('fPrice').value.trim(), 10),
     websiteUrl: $('fWebsite').value.trim(),
     features: uniqueFeatures,
@@ -2061,6 +2331,8 @@ function dryRun() {
     previewImages: previewImgs,
     hasExplicitPreviews: true,
     demoVideo,
+    runGuideWindows: $('fRunGuideWindows').value.trim(),
+    runGuideLinux: $('fRunGuideLinux').value.trim(),
     available: $('fAvailable').checked,
     published: $('fPublished').checked,
     createdBy: currentUser.uid,

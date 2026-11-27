@@ -54,9 +54,35 @@ const projectTypes = [
   'Final Year Project',
 ];
 
+/// Domain / use-case tags shown as Explore chips and on the owner form.
+/// Fixed order — chips that have zero visible projects are hidden at runtime.
+const projectDomains = [
+  'E-commerce',
+  'Portfolio',
+  'Education & Campus',
+  'Healthcare',
+  'Finance & Tracker',
+  'Food & Delivery',
+  'Social & Chat',
+  'Management System',
+  'Other',
+];
+
+/// Default domain for new uploads and for legacy documents missing the field.
+const defaultProjectDomain = 'Other';
+
 const maxPreviewImages = 8;
 const maxMainFeatures = 20;
 const maxShortDescriptionChars = 160;
+
+/// Soft limit for each run-guide field. The owner can type past it, but the
+/// form shows a live counter and refuses to save until the text is shorter.
+const maxRunGuideChars = 10000;
+
+/// Step-format hint shown under BOTH run-guide fields in the owner form.
+const kRunGuideStepFormatHelper =
+    'Start each step with: Step N – Title. Put commands inside ``` fences. '
+    "Use 'Expected Output' before an output block.";
 
 const pricePresets = [
   (label: 'Under ₹200', min: 0.0, max: 200.0),

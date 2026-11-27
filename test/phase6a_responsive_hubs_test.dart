@@ -8,7 +8,7 @@ import 'package:myapp/features/auth/auth_controller.dart';
 import 'package:myapp/features/chat/models/chat_summary.dart';
 import 'package:myapp/features/chat/providers/chat_providers.dart';
 import 'package:myapp/features/collection/models/project.dart';
-import 'package:myapp/features/collection/presentation/widgets/collection_cat_chips.dart';
+import 'package:myapp/features/collection/presentation/widgets/domain_chips.dart';
 import 'package:myapp/features/collection/presentation/widgets/collection_grid.dart';
 import 'package:myapp/features/collection/providers/collection_providers.dart'
     hide authStateProvider;
@@ -345,9 +345,9 @@ void main() {
         final filterButton = find.byIcon(Icons.tune);
         expect(filterButton, findsOneWidget, reason: 'Filter button should exist');
 
-        // Category chips row should be visible
-        final catChips = find.byType(CollectionCatChips);
-        expect(catChips, findsOneWidget, reason: 'Category chips should exist');
+        // Domain chips row should be visible (replaced category chips)
+        final domainChips = find.byType(DomainChips);
+        expect(domainChips, findsOneWidget, reason: 'Domain chips should exist');
 
         // Verify first card row starts within ~250dp from top
         final cardGrid = find.byType(CollectionGrid);
@@ -592,9 +592,9 @@ void main() {
       await tester.tap(find.byIcon(Icons.tune));
       await tester.pumpAndSettle();
 
-      // Verify Min and Max fields are present
-      expect(find.textContaining('Min'), findsOneWidget, reason: 'Min ₹ field should be present');
-      expect(find.textContaining('Max'), findsOneWidget, reason: 'Max ₹ field should be present');
+      // Verify Min and Max fields are present (use exact labels to avoid matching chip text like "Mini Project")
+      expect(find.text('Min ₹'), findsOneWidget, reason: 'Min ₹ field should be present');
+      expect(find.text('Max ₹'), findsOneWidget, reason: 'Max ₹ field should be present');
 
       // Verify helper text shows price range (uses actual min/max, not rounded)
       expect(find.text('Projects here: ₹150 - ₹299'), findsOneWidget,
@@ -695,7 +695,7 @@ void main() {
           reason: 'Error message should appear when Min > Max');
     });
 
-    testWidgets('filters combine: min price + category + availability', (tester) async {
+    testWidgets('filters combine: min price + category', (tester) async {
       final projects = <Project>[
         Project(
           id: 'p1', title: 'Android App', shortDescription: 'App', description: 'F',
@@ -731,14 +731,12 @@ void main() {
           visibleProjectsProvider.overrideWith((ref) => AsyncValue.data(projects)),
           selectedCategoryProvider.overrideWith((ref) => 'Web Project'),
           projectPriceMinProvider.overrideWith((ref) => 200),
-          onlyAvailableProvider.overrideWith((ref) => true),
         ],
       );
 
       final result = ref.read(filteredProjectsProvider);
-      // Only p2 matches Web Project + price >= 200 + available=true
-      // But p2 is not available, so result should be empty
-      expect(result.valueOrNull?.length, 0);
+      // p2 matches Web Project + price >= 200
+      expect(result.valueOrNull?.map((p) => p.id).toList(), ['p2']);
       ref.dispose();
     });
 
@@ -766,8 +764,9 @@ void main() {
           reason: 'Sheet title should appear within first 50% of screen');
 
       // Verify the sheet content is accessible without scrolling
-      expect(find.text('Only available projects'), findsOneWidget);
-      expect(find.text('Hide projects I\'ve bought'), findsOneWidget);
+      expect(find.text('Type'), findsOneWidget);
+      expect(find.text('Level'), findsOneWidget);
+      expect(find.text('Price'), findsOneWidget);
     });
 
     testWidgets('no projects match state shows correct button label', (tester) async {

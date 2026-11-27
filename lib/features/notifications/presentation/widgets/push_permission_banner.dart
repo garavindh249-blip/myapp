@@ -43,10 +43,6 @@ class PushPermissionBanner extends ConsumerStatefulWidget {
 }
 
 class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
-  /// One automatic request per app session. Android only ever shows one dialog
-  /// anyway, so re-asking on every Home build would be noise.
-  static bool _askedThisSession = false;
-
   bool _busy = false;
   bool _dismissed = false;
   PushPermission _permission = PushPermission.unknown;
@@ -61,8 +57,6 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
     if (!mounted) return;
     final service = ref.read(pushRegistrationServiceProvider);
 
-    // Reading the state is harmless everywhere and is what decides whether a
-    // banner is needed at all.
     final current = await service.currentPermission();
     if (!mounted) return;
     setState(() => _permission = current);
@@ -70,25 +64,6 @@ class _PushPermissionBannerState extends ConsumerState<PushPermissionBanner> {
     // Already allowed: just make sure the token is registered, silently.
     if (current == PushPermission.granted) {
       unawaited(service.registerSilently());
-      return;
-    }
-
-    // Web must never auto-ask; the banner's button is the gesture.
-    if (kIsWeb) return;
-
-    if (_askedThisSession) return;
-    _askedThisSession = true;
-
-    setState(() => _busy = true);
-    final result = await service.requestAndRegister();
-    if (!mounted) return;
-    setState(() {
-      _permission = result;
-      _busy = false;
-    });
-
-    if (kDebugMode) {
-      debugPrint('[push] first-arrival permission=${result.name}');
     }
   }
 

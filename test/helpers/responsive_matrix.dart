@@ -14,7 +14,7 @@ const kResponsiveSizes = <Size>[
   Size(800, 1280),
 ];
 
-const kResponsiveTextScales = <double>[1.0, 1.3, 2.0];
+const kResponsiveTextScales = <double>[1.0, 1.3, 1.5, 2.0];
 
 /// Pumps [child] under a [MaterialApp] with controlled size, text scale,
 /// brightness, orientation and view insets/padding. Resets view state in

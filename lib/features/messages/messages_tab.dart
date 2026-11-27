@@ -18,9 +18,10 @@ class MessagesTab extends ConsumerWidget {
 
     final uid = ref.watch(currentUidProvider);
     if (uid == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      // Guests get the real conversation surface (empty state + composer).
+      // Sending is the protected action, so the composer stays usable and the
+      // login prompt appears only when they actually tap Send.
+      return ChatScreen(chatId: 'guest', isRoot: true);
     }
 
     // No back arrow and no nested Scaffold: this IS the tab, not a pushed page.

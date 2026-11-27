@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/auth/auth_guard.dart';
 import '../../auth/auth_controller.dart';
 // `authStateProvider` exists in both auth_controller (AppUser) and
 // collection_providers (FirebaseAuth User). This page wants the AppUser one for
@@ -80,6 +81,43 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isGuest = ref.watch(authStateProvider).valueOrNull == null;
+
+    // Guests may open the page, but the personal feed is not loaded for them:
+    // there is nothing to query, and no placeholder rows are invented. This
+    // also avoids touching Firestore without an account.
+    if (isGuest) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Notifications',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+          ),
+          surfaceTintColor: Theme.of(context).colorScheme.surface,
+          elevation: 0,
+          bottom: widget.appBarBottom,
+        ),
+        body: _Centered(
+          icon: Icons.notifications_none,
+          title: 'Log in for personal notifications',
+          subtitle:
+              'Request updates, price quotes and new messages are private '
+              'to your account. Log in to see them here, or keep browsing '
+              'as a guest.',
+          action: FilledButton.tonalIcon(
+            onPressed: () => executeWithAuth(
+              ref: ref,
+              context: context,
+              type: ProtectedActionType.signIn,
+              onAuthenticated: () {},
+            ),
+            icon: Icon(Icons.login, size: 18),
+            label: Text('Log in'),
+          ),
+        ),
+      );
+    }
+
     final async_ = ref.watch(notificationsProvider);
     final actions = ref.read(notificationActionsProvider);
 
@@ -93,54 +131,54 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         elevation: 0,
         actions: [
           async_.maybeWhen(
-            data: (items) => items.isEmpty
-                ? SizedBox.shrink()
-                : PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert),
-                    onSelected: (value) async {
-                      final uid = _uid();
-                      if (uid == null) return;
-                      if (value == 'readAll') {
-                        await actions.markAllRead(uid, items);
-                      } else if (value == 'clearAll') {
-                        await actions.clearAll(uid, items);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'readAll',
-                        enabled: items.any((item) => !item.read),
-                        child: Row(
-                          children: [
-                            Icon(Icons.done_all, size: 18),
-                            SizedBox(width: 10),
-                            Text('Mark all as read'),
-                          ],
+              data: (items) => items.isEmpty
+                  ? SizedBox.shrink()
+                  : PopupMenuButton<String>(
+                      icon: Icon(Icons.more_vert),
+                      onSelected: (value) async {
+                        final uid = _uid();
+                        if (uid == null) return;
+                        if (value == 'readAll') {
+                          await actions.markAllRead(uid, items);
+                        } else if (value == 'clearAll') {
+                          await actions.clearAll(uid, items);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'readAll',
+                          enabled: items.any((item) => !item.read),
+                          child: Row(
+                            children: [
+                              Icon(Icons.done_all, size: 18),
+                              SizedBox(width: 10),
+                              Text('Mark all as read'),
+                            ],
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'clearAll',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_sweep_outlined,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Clear all',
-                              style: TextStyle(
+                        PopupMenuItem(
+                          value: 'clearAll',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_sweep_outlined,
+                                size: 18,
                                 color: Theme.of(context).colorScheme.error,
                               ),
-                            ),
-                          ],
+                              SizedBox(width: 10),
+                              Text(
+                                'Clear all',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-            orElse: () => SizedBox.shrink(),
-          ),
+                      ],
+                    ),
+              orElse: () => SizedBox.shrink(),
+            ),
         ],
         bottom: widget.appBarBottom,
       ),

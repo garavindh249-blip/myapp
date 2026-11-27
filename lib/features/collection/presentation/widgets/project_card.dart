@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/auth/auth_guard.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../models/project.dart';
 import '../../models/project_image.dart';
@@ -51,6 +52,7 @@ class ProjectCard extends ConsumerWidget {
           : ProjectImage(fileId: '', thumbFileId: '', fileName: '', size: 0),
       isThumbnail: true,
       category: project.category,
+      projectId: project.id,
     );
 
     return Card(
@@ -113,23 +115,31 @@ class ProjectCard extends ConsumerWidget {
                                 shape: const CircleBorder(),
                                 child: InkWell(
                                   customBorder: const CircleBorder(),
-                                  onTap: () async {
-                                    try {
-                                      final newState = !saved;
-                                      await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                          ..clearSnackBars()
-                                          ..showSnackBar(
-                                            SnackBar(
-                                              content: Text(newState ? 'Saved' : 'Removed from saved'),
-                                              duration: const Duration(seconds: 2),
-                                            ),
-                                          );
-                                      }
-                                    } catch (e) {
-                                      debugPrint('Could not update saved project: $e');
-                                    }
+                                  onTap: () {
+                                    executeWithAuth(
+                                      ref: ref,
+                                      context: context,
+                                      type: ProtectedActionType.saveProject,
+                                      entityId: project.id,
+                                      onAuthenticated: () async {
+                                        try {
+                                          final newState = !saved;
+                                          await ref.read(projectRepositoryProvider).setSaved(project.id, newState);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                              ..clearSnackBars()
+                                              ..showSnackBar(
+                                                SnackBar(
+                                                  content: Text(newState ? 'Saved' : 'Removed from saved'),
+                                                  duration: const Duration(seconds: 2),
+                                                ),
+                                              );
+                                          }
+                                        } catch (e) {
+                                          debugPrint('Could not update saved project: $e');
+                                        }
+                                      },
+                                    );
                                   },
                                   child: SizedBox(
                                     width: circleSize,
@@ -182,7 +192,18 @@ class ProjectCard extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      SizedBox(height: 2),
+                      SizedBox(height: 3),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        children: [
+                          if (project.domain.isNotEmpty)
+                            _MetaBadge(label: project.domain),
+                          if (project.projectType.isNotEmpty)
+                            _MetaBadge(label: project.projectType),
+                        ],
+                      ),
+                      SizedBox(height: 3),
                       RupeePriceText(
                         price: project.price,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -361,5 +382,33 @@ class _OwnerMenu extends ConsumerWidget {
       ),
     );
     return result ?? false;
+  }
+}
+
+class _MetaBadge extends StatelessWidget {
+  final String label;
+
+  const _MetaBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
   }
 }

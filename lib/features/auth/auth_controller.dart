@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
@@ -242,11 +243,10 @@ class AuthController {
   /// Best effort: a failed unregister must never block signing out.
   /// The `users/{uid}` profile document is left in place on purpose.
   Future<void> signOut() async {
-    try {
-      await PushRegistrationService().unregisterCurrentToken();
-    } catch (_) {
-      // Never blocks the sign-out.
-    }
+    // Best-effort push token unregistration in background without blocking sign out
+    unawaited(
+      PushRegistrationService().unregisterCurrentToken().catchError((_) {}),
+    );
 
     try {
       if (!kIsWeb) {

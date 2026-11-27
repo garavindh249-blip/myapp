@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/auth/auth_guard.dart';
+import '../../../features/auth/auth_controller.dart' show authStateProvider;
 import '../providers/payment_providers.dart';
 import 'project_download_action.dart';
 import 'purchase_success_dialog.dart';
@@ -43,6 +45,9 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
     with SingleTickerProviderStateMixin {
   AnimationController? _blink;
   int _blinkRunCount = 0;
+
+  /// Ensures a purchase that was queued behind login is resumed only once.
+  bool _purchaseResumeScheduled = false;
 
   @visibleForTesting
   int get blinkRunCount => _blinkRunCount;
@@ -116,6 +121,15 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
     final statusAsync = ref.watch(purchaseStatusProvider(widget.projectId));
     final ownedOnServer = statusAsync.valueOrNull?.verified ?? false;
 
+    // A guest tapped Buy, chose to log in and came back. Resume the purchase
+    // exactly once, only after the auth state is actually signed in.
+    final pending = ref.watch(pendingActionProvider);
+    if (pending != null &&
+        pending.type == ProtectedActionType.purchaseProject &&
+        pending.entityId == widget.projectId) {
+      _schedulePurchaseResume(controller);
+    }
+
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
@@ -159,47 +173,89 @@ class _PayToClaimButtonState extends ConsumerState<PayToClaimButton>
     );
   }
 
+  /// Resumes a purchase queued before login.
+  ///
+  /// Waits (bounded) for [authStateProvider] to report the signed-in user, then
+  /// consumes the pending action BEFORE starting checkout. If the wait expires,
+  /// nothing is consumed: the pending action stays available for the next build
+  /// or a retry by the user.
+  void _schedulePurchaseResume(PayToClaimController controller) {
+    if (_purchaseResumeScheduled) return;
+    _purchaseResumeScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      for (var i = 0; i < 20; i++) {
+        if (!mounted) return;
+        if (ref.read(authStateProvider).valueOrNull != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (!mounted) return;
+      if (ref.read(authStateProvider).valueOrNull == null) {
+        // Let a later rebuild try again rather than losing the purchase.
+        _purchaseResumeScheduled = false;
+        return;
+      }
+
+      final action = takePendingAction(
+        ref,
+        type: ProtectedActionType.purchaseProject,
+        entityId: widget.projectId,
+      );
+      if (action == null) return;
+      await _start(context, controller);
+    });
+  }
+
   Future<void> _start(
     BuildContext context,
     PayToClaimController controller,
   ) async {
-    debugPrint('[BUY] tap received projectId=${widget.projectId}');
-    final statusAsync = ref.read(purchaseStatusProvider(widget.projectId));
-    if (statusAsync.valueOrNull?.verified ?? false) return;
+    executeWithAuth(
+      ref: ref,
+      context: context,
+      type: ProtectedActionType.purchaseProject,
+      entityId: widget.projectId,
+      onAuthenticated: () async {
+        debugPrint('[BUY] tap received projectId=${widget.projectId}');
+        final statusAsync = ref.read(purchaseStatusProvider(widget.projectId));
+        if (statusAsync.valueOrNull?.verified ?? false) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-    final outcome = await controller.claim(widget.projectId);
-    debugPrint(
-      '[BUY] claim finished state=${outcome.state} message="${outcome.message}"',
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        final outcome = await controller.claim(widget.projectId);
+        debugPrint(
+          '[BUY] claim finished state=${outcome.state} message="${outcome.message}"',
+        );
+
+        if (!mounted) return;
+
+        switch (outcome.state) {
+          case PayState.verified:
+            await PurchaseSuccessDialog.show(
+              context,
+              projectId: widget.projectId,
+              projectTitle: widget.projectTitle,
+              amountLabel: widget.amountLabel,
+            );
+            ref.invalidate(purchaseStatusProvider(widget.projectId));
+          case PayState.cancelled:
+            break;
+          default:
+            // Persistent inline error handled via state, but also keep snackbar fallback
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(outcome.message),
+                action: outcome.canRetry
+                    ? SnackBarAction(
+                        label: 'Retry',
+                        onPressed: () => _start(context, controller),
+                      )
+                    : null,
+              ),
+            );
+        }
+      },
     );
-
-    if (!mounted) return;
-
-    switch (outcome.state) {
-      case PayState.verified:
-        await PurchaseSuccessDialog.show(
-          context,
-          projectId: widget.projectId,
-          projectTitle: widget.projectTitle,
-          amountLabel: widget.amountLabel,
-        );
-        ref.invalidate(purchaseStatusProvider(widget.projectId));
-      case PayState.cancelled:
-        break;
-      default:
-        // Persistent inline error handled via state, but also keep snackbar fallback
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(outcome.message),
-            action: outcome.canRetry
-                ? SnackBarAction(
-                    label: 'Retry',
-                    onPressed: () => _start(context, controller),
-                  )
-                : null,
-          ),
-        );
-    }
   }
 }
 

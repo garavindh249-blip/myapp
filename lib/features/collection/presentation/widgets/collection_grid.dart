@@ -6,7 +6,7 @@ import 'project_card.dart';
 class CollectionGrid extends StatelessWidget {
   final List<Project> projects;
 
-  /// The list loaded fine but a search/category filter matched nothing.
+  /// The list loaded fine but a search/category/domain/level/filter matched nothing.
   final bool noResults;
 
   /// The query itself failed.
@@ -14,12 +14,17 @@ class CollectionGrid extends StatelessWidget {
 
   final VoidCallback? onRetry;
 
+  /// When [noResults] is true and this is provided, shows a "Clear filters"
+  /// button in addition to / instead of the plain retry path.
+  final VoidCallback? onClearFilters;
+
   const CollectionGrid({
     super.key,
     required this.projects,
     this.noResults = false,
     this.loadError = false,
     this.onRetry,
+    this.onClearFilters,
   });
 
   @override
@@ -29,6 +34,7 @@ class CollectionGrid extends StatelessWidget {
         loadError: loadError,
         noResults: noResults,
         onRetry: onRetry,
+        onClearFilters: onClearFilters,
       );
     }
 
@@ -49,7 +55,7 @@ class CollectionGrid extends StatelessWidget {
         final cardW = (width - sidePad * 2 - gap * (crossAxisCount - 1)) /
             crossAxisCount;
         final imgH = (cardW - gap) * 10 / 16;
-        final baseTextH = 52.0; // title x2 + price + padding at scale 1.0
+        final baseTextH = 78.0; // title x2 + metadata badges + price + padding at scale 1.0
         final textH = baseTextH * textScale.clamp(1.0, 2.0);
         final totalH = imgH + textH + 28.0; // extra padding inside card
         final mainAxisExtent = totalH + 12.0; // mainAxisSpacing
@@ -75,11 +81,13 @@ class _EmptyState extends StatelessWidget {
   final bool loadError;
   final bool noResults;
   final VoidCallback? onRetry;
+  final VoidCallback? onClearFilters;
 
   const _EmptyState({
     required this.loadError,
     required this.noResults,
     this.onRetry,
+    this.onClearFilters,
   });
 
   @override
@@ -94,8 +102,8 @@ class _EmptyState extends StatelessWidget {
         : noResults
         ? (
             Icons.search_off_rounded,
-            'No matching projects',
-            'Try a different search or category.',
+            'No projects match',
+            'Try a different search, domain, type or level.',
           )
         : (
             Icons.collections_bookmark_outlined,
@@ -141,7 +149,14 @@ class _EmptyState extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    if (loadError || noResults) ...[
+                    if (noResults && onClearFilters != null) ...[
+                      const SizedBox(height: 18),
+                      FilledButton.tonalIcon(
+                        onPressed: onClearFilters,
+                        icon: const Icon(Icons.filter_alt_off_rounded),
+                        label: const Text('Clear filters'),
+                      ),
+                    ] else if (loadError) ...[
                       const SizedBox(height: 18),
                       FilledButton.tonalIcon(
                         onPressed: onRetry ?? () {},

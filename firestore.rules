@@ -49,7 +49,7 @@ service cloud.firestore {
     // are still listed with a badge, so reads never check `available`.
     function canReadProject() {
       return isOwner()
-        || (request.auth != null && resource.data.published == true);
+        || resource.data.published == true;
     }
 
     // users/{uid} — each user owns their own profile.

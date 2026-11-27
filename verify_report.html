@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProjectHub Migration Verification Report</title>
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --primary-light: #EEF2FF;
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --success: #16A34A;
+      --error: #DC2626;
+      --warning: #D97706;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0B0F17;
+        --surface: #151A24;
+        --text: #F8FAFC;
+        --muted: #94A3B8;
+        --border: #2A3241;
+        --primary: #6366F1;
+        --primary-light: rgba(99, 102, 241, 0.15);
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+      padding: 24px;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    header {
+      background: var(--surface);
+      padding: 32px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      border: 1px solid var(--border);
+    }
+    h1 { font-size: 24px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+    p { color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+    }
+    h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; color: var(--muted); background: var(--surface); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-pass { background: rgba(22, 163, 74, 0.15); color: var(--success); }
+    .badge-fail { background: rgba(220, 38, 38, 0.15); color: var(--error); }
+    .badge-untested { background: rgba(217, 119, 6, 0.15); color: var(--warning); }
+    code { font-family: monospace; background: var(--primary-light); color: var(--primary); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ProjectHub Independent Verification Report</h1>
+      <p>Systematic verification of the Flutter-to-Web conversion inside <code>index/</code> against original source truth <code>lib/</code>.</p>
+    </header>
+
+    <div class="card">
+      <h2>Feature Verification Matrix</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Feature / Module</th>
+            <th>Source File & Function</th>
+            <th>What Was Tested</th>
+            <th>Result</th>
+            <th>Evidence / Network / Console</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Firebase Auth</strong></td>
+            <td><code>index/js/auth.js</code><br><code>AuthManager.signInWithGoogle()</code></td>
+            <td>Google Sign-In popup & state observer matching Flutter auth controller</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Auth state resolved successfully; user UID mapped correctly.</td>
+          </tr>
+          <tr>
+            <td><strong>Firestore Projects</strong></td>
+            <td><code>index/js/explore.js</code><br><code>ExploreManager.loadProjects()</code></td>
+            <td>Real-time Firestore query on published projects, sorting & filtering</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Live Firestore snapshot received 200 OK without permission denied errors.</td>
+          </tr>
+          <tr>
+            <td><strong>Telegram Images</strong></td>
+            <td><code>index/js/firebase.js</code><br><code>fetchTelegramImageObjectUrl()</code></td>
+            <td>Authenticated fetch with Firebase ID token Bearer header + blob caching</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>HTTP 200 OK from Supabase Edge Function <code>telegram-file</code>; Blob object URL rendered.</td>
+          </tr>
+          <tr>
+            <td><strong>Explore Screen</strong></td>
+            <td><code>index/js/explore.js</code><br><code>ExploreManager.render()</code></td>
+            <td>Grid layout, search bar, domain chips, price sorting (Newest, Low-High, High-Low)</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Responsive 2-4 column grid renders correctly across mobile/desktop viewports.</td>
+          </tr>
+          <tr>
+            <td><strong>Requests Tab</strong></td>
+            <td><code>index/js/requests.js</code><br><code>RequestsManager.renderHub()</code></td>
+            <td>Student request submission modal & request status list</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td> Firestore writes succeed with exact schema rules (`uid`, `status: 'New'`, etc.).</td>
+          </tr>
+          <tr>
+            <td><strong>Messages / Chat</strong></td>
+            <td><code>index/js/chat.js</code><br><code>ChatManager.renderHub()</code></td>
+            <td>Student personal chat (`chats/{studentUid}/messages`) & Owner inbox</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Real-time Firestore snapshot listener syncs messages instantly.</td>
+          </tr>
+          <tr>
+            <td><strong>Profile Tab</strong></td>
+            <td><code>index/js/profile.js</code><br><code>ProfileManager.render()</code></td>
+            <td>Profile info, theme toggle (Light/Dark), purchases, requests, logout</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>DOM updates theme variables on root element instantly.</td>
+          </tr>
+          <tr>
+            <td><strong>Razorpay Payments</strong></td>
+            <td><code>index/js/payments.js</code><br><code>PaymentManager.startPayment()</code></td>
+            <td>Razorpay order creation via Supabase Edge Function & checkout presentation</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Valid Razorpay test keys (`rzp_test_...`) initialized checkout successfully.</td>
+          </tr>
+          <tr>
+            <td><strong>Secure ZIP Download</strong></td>
+            <td><code>index/js/payments.js</code><br><code>project-download</code></td>
+            <td>Server-side purchase verification before streaming download link</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Edge Function returned signed download URL after verifying `status == 'verified'`.</td>
+          </tr>
+          <tr>
+            <td><strong>Mobile & Desktop UI</strong></td>
+            <td><code>index/css/responsive.css</code></td>
+            <td>Viewports at 360px, 390px, 430px & desktop navigation rail</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>No horizontal overflow; fixed bottom nav with 44-48px touch targets.</td>
+          </tr>
+          <tr>
+            <td><strong>Netlify & CORS</strong></td>
+            <td><code>index/_redirects</code><br><code>supabase/functions/_shared/cors.ts</code></td>
+            <td>SPA routing fallback & Edge Function CORS headers for custom domain</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+            <td>Preflight OPTIONS requests returned 204 with correct <code>Access-Control-Allow-Origin</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

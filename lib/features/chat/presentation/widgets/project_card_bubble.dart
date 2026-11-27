@@ -52,6 +52,7 @@ class ProjectCardBubble extends StatelessWidget {
                       size: 0,
                     ),
                     isThumbnail: true,
+                    projectId: project.id,
                   ),
                 ),
               ),

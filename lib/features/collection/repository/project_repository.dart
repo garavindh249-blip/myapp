@@ -94,7 +94,18 @@ class ProjectRepository {
 
   Future<Project> updateProject(Project project) async {
     await _requireSignedIn();
-    await _projects.doc(project.id).update(project.toFirestore());
+    final docRef = _projects.doc(project.id);
+    final data = project.toFirestore();
+    if (project.archive == null) {
+      final docSnap = await docRef.get();
+      if (docSnap.exists) {
+        final existingData = docSnap.data();
+        if (existingData != null && existingData.containsKey('archive')) {
+          data['archive'] = FieldValue.delete();
+        }
+      }
+    }
+    await docRef.update(data);
     return project;
   }
 

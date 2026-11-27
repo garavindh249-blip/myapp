@@ -4,8 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../collection/presentation/widgets/collection_grid.dart';
 import '../../../collection/presentation/widgets/skeleton_collection_grid.dart';
-import '../../../collection/providers/collection_providers.dart';
+import '../../../collection/providers/collection_providers.dart'
+    hide authStateProvider;
+import '../../../auth/auth_controller.dart' show authStateProvider;
+import '../../../../core/auth/auth_guard.dart';
 import '../../data/profile_providers.dart';
+import '../../../../core/router/app_router.dart';
 import '../widgets/profile_state_views.dart';
 
 class SavedProjectsPage extends ConsumerStatefulWidget {
@@ -37,9 +41,38 @@ class _SavedProjectsPageState extends ConsumerState<SavedProjectsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    // Guests may open this page; it simply has nothing personal to show yet.
+    // Login is requested from the button here, never as a redirect.
+    final user = ref.watch(authStateProvider).valueOrNull;
+    if (user == null) {
+      return Scaffold(
+        appBar: widget.embedded ? null : ProfileAppBar(title: 'Saved Projects'),
+        body: SafeArea(
+          child: ProfileEmptyView(
+            icon: Icons.bookmark_border,
+            title: 'Log in to save projects',
+            subtitle:
+                'Saved projects are kept with your account. Log in to build '
+                'your own list, or keep browsing as a guest.',
+            action: FilledButton.icon(
+              onPressed: () => executeWithAuth(
+                ref: ref,
+                context: context,
+                type: ProtectedActionType.signIn,
+                onAuthenticated: () {},
+              ),
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Log in'),
+            ),
+          ),
+        ),
+      );
+    }
+
     final savedAsync = ref.watch(savedProjectsProvider);
     final savedCount = ref.watch(savedProjectIdsProvider).valueOrNull?.length;
-    final scheme = Theme.of(context).colorScheme;
 
     final content = RefreshIndicator(
       onRefresh: () async {
@@ -66,7 +99,11 @@ class _SavedProjectsPageState extends ConsumerState<SavedProjectsPage> {
                   ? 'Some saved projects are no longer available. Save projects again from Collection to tidy up.'
                   : 'Save projects from Collection to find them here.',
               action: OutlinedButton.icon(
-                onPressed: () => context.go('/collection'),
+                onPressed: () {
+                  FocusScope.of(context).unfocus();
+                  ref.read(homeTabIndexProvider.notifier).state = 0;
+                  context.go('/home');
+                },
                 icon: Icon(Icons.collections_bookmark_outlined),
                 label: Text('Browse projects'),
                 style: OutlinedButton.styleFrom(

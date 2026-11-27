@@ -54,6 +54,13 @@ class ChatInputBar extends StatefulWidget {
   /// False while an upload is running: the field and buttons are inert.
   final bool inputEnabled;
 
+  /// Whether the composer clears its text after [onSend] returns.
+  ///
+  /// Guests set this to false: their send opens a login prompt instead of
+  /// posting, and choosing "Maybe later" (or backing out of login) must leave
+  /// the typed message exactly where it was.
+  final bool clearAfterSend;
+
   ChatInputBar({
     super.key,
     required this.onSend,
@@ -69,6 +76,7 @@ class ChatInputBar extends StatefulWidget {
     this.onRecordingSend,
     this.microphoneBlocked = false,
     this.inputEnabled = true,
+    this.clearAfterSend = true,
   });
 
   @override
@@ -128,7 +136,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     // `_onChanged` responsible for the `_hasText` rebuild, so there is no
     // direct field assignment racing the listener.
     widget.onSend(text);
-    _controller.clear();
+    if (widget.clearAfterSend) _controller.clear();
   }
 
   @override

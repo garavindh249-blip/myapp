@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../features/collection/collection_tab.dart';
 import '../../../features/collection/models/project.dart';
+import '../../../features/collection/providers/collection_providers.dart' show ownerStatusProvider;
 import '../../../features/chat/presentation/screens/chat_screen.dart';
 import '../../../features/collection/presentation/screens/project_detail_screen.dart';
 import '../../../features/collection/presentation/screens/project_upload_screen.dart';
@@ -13,6 +14,8 @@ import '../../../features/notifications/presentation/notifications_page.dart';
 import '../../../features/notifications/services/push_service.dart';
 import '../../features/profile/constants/app_info.dart';
 import '../../../features/profile/presentation/screens/about_page.dart';
+import '../../../features/legal/terms_page.dart';
+import '../../../features/legal/privacy_page.dart';
 import '../../../features/request/presentation/widgets/my_requests_page.dart';
 import '../../../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../../../features/profile/presentation/screens/help_support_page.dart';
@@ -75,14 +78,54 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final authAsync = ref.read(authStateProvider);
       if (authAsync.isLoading) return null;
       final user = authAsync.valueOrNull;
-      if (user == null) {
-        return loc == '/login' ? null : '/login';
+
+      bool isPublicRoute(String path) {
+        // Guests may open every browsing surface, including Saved,
+        // Notifications, Purchases, Requests and Chats. Auth is enforced on
+        // the protected WRITE (save / purchase / send / submit), never on
+        // merely opening a screen.
+        if (path == '/' ||
+            path == '/home' ||
+            path == '/explore' ||
+            path == '/about' ||
+            path == '/help-support' ||
+            path == '/login' ||
+            path == '/terms' ||
+            path == '/privacy' ||
+            path == '/saved-projects' ||
+            path == '/notifications' ||
+            path == '/my-purchases' ||
+            path == '/my-requests') {
+          return true;
+        }
+        if (path.startsWith('/project/') || path.startsWith('/chat/')) {
+          return true;
+        }
+        return false;
       }
+
+      if (user == null) {
+        if (isPublicRoute(loc)) {
+          if (loc == '/') return '/home';
+          return null;
+        }
+        final safeFrom = (loc.startsWith('/') && !loc.startsWith('//') && loc != '/login' && loc != '/setup')
+            ? loc
+            : '/home';
+        return '/login?from=${Uri.encodeComponent(safeFrom)}';
+      }
+
       final profileAsync = ref.read(userProfileProvider);
       if (profileAsync.isLoading) return null;
       final hasProfile = profileAsync.valueOrNull != null;
       if (!hasProfile) {
         return loc == '/setup' ? null : '/setup';
+      }
+      if (loc.startsWith('/upload')) {
+        final isOwner = ref.read(ownerStatusProvider);
+        if (!isOwner) {
+          return '/home';
+        }
       }
       if (loc == '/' || loc == '/login' || loc == '/setup') return '/home';
       return null;
@@ -185,6 +228,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => HelpSupportPage(),
       ),
       GoRoute(path: '/about', builder: (context, state) => AboutPage()),
+      GoRoute(path: '/terms', builder: (context, state) => const TermsPage()),
+      GoRoute(path: '/privacy', builder: (context, state) => const PrivacyPage()),
       // Google Play requires an in-app path to delete an account. Present on
       // every platform, including the web build.
       GoRoute(

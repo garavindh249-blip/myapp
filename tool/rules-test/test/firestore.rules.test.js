@@ -805,3 +805,59 @@ describe('Multi-admin owner list', () => {
     );
   });
 });
+
+/**
+ * Guest (unauthenticated) access to PUBLISHED projects.
+ *
+ * `unauthenticatedContext()` is a truly anonymous caller: in the rules
+ * `request.auth` is null. The relaxed read rule lets such a caller read ONLY
+ * published projects (the public Explore grid + detail). Unpublished projects,
+ * an unfiltered collection listing, and every write stay denied.
+ */
+describe('Guest (unauthenticated) access to projects', () => {
+  const guest = () => dbAs(testEnv.unauthenticatedContext());
+
+  it('G1  a guest CAN read a published project', async () => {
+    await assertSucceeds(guest().collection('projects').doc('p1').get());
+  });
+
+  it('G2  a guest CAN list published projects (the app watchPublished query)', async () => {
+    await assertSucceeds(
+      guest().collection('projects').where('published', '==', true).get(),
+    );
+  });
+
+  it('G3  a guest CANNOT read an unpublished project', async () => {
+    await assertFails(guest().collection('projects').doc('p2').get());
+  });
+
+  it('G4  a guest CANNOT create a project', async () => {
+    await assertFails(
+      guest().collection('projects').doc('guest-created').set(
+        projectDoc({ createdBy: 'owner-uid-1' }),
+      ),
+    );
+  });
+
+  it('G5  a guest CANNOT update a project', async () => {
+    await assertFails(guest().collection('projects').doc('p1').update({ price: 1 }));
+  });
+
+  it('G6  a guest CANNOT delete a project', async () => {
+    await assertFails(guest().collection('projects').doc('p1').delete());
+  });
+
+  it('G7  a guest CANNOT list ALL projects (unpublished must not leak)', async () => {
+    // An unfiltered read would have to prove the rule for EVERY document,
+    // including the unpublished p2, which the relaxed rule does not satisfy
+    // for a guest. So a guest must not be able to enumerate the collection.
+    await assertFails(guest().collection('projects').get());
+  });
+
+  it('G8  owner writes are preserved (create, update, delete)', async () => {
+    const db = dbAs(ownerCtx(testEnv));
+    await assertSucceeds(db.collection('projects').doc('g8-owner').set(projectDoc()));
+    await assertSucceeds(db.collection('projects').doc('g8-owner').update({ price: 200 }));
+    await assertSucceeds(db.collection('projects').doc('g8-owner').delete());
+  });
+});

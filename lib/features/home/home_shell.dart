@@ -93,6 +93,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   /// Single place that changes the tab, so the back guard is always told about
   /// it (it needs to know when an interior tab becomes visible).
+  ///
+  /// Guests are welcome on every tab. Request and Messages open normally; the
+  /// protected action inside them (submitting the form, sending a message) is
+  /// what asks for an account.
   void _selectTab(int index) {
     if (index != _index) setState(() => _index = index);
     _backGuard.tabChanged(index);

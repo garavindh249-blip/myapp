@@ -16,6 +16,9 @@ class ProjectImageGallery extends StatefulWidget {
   /// Drives gradient placeholders when images fail to load.
   final String category;
 
+  /// Project id used for public image proxy authorization.
+  final String? projectId;
+
   /// Opens the preview at [index] in the full-screen viewer.
   final ValueChanged<int> onOpen;
 
@@ -27,6 +30,7 @@ class ProjectImageGallery extends StatefulWidget {
     required this.images,
     required this.onOpen,
     this.category = 'Other',
+    this.projectId,
   });
 
   @override
@@ -169,6 +173,7 @@ class _ProjectImageGalleryState extends State<ProjectImageGallery> {
                     image: image,
                     category: widget.category,
                     fit: BoxFit.cover,
+                    projectId: widget.projectId,
                   ),
                 );
               },
@@ -193,6 +198,7 @@ class _ProjectImageGalleryState extends State<ProjectImageGallery> {
                   index: index,
                   image: image,
                   category: widget.category,
+                  projectId: widget.projectId,
                   selected: selected,
                   onTap: () => _select(index),
                 );
@@ -209,6 +215,7 @@ class _Thumb extends StatelessWidget {
   final int index;
   final ProjectImage image;
   final String category;
+  final String? projectId;
   final bool selected;
   final VoidCallback onTap;
 
@@ -217,6 +224,7 @@ class _Thumb extends StatelessWidget {
     required this.index,
     required this.image,
     required this.category,
+    this.projectId,
     required this.selected,
     required this.onTap,
   });
@@ -237,6 +245,7 @@ class _Thumb extends StatelessWidget {
                 image: image,
                 isThumbnail: true,
                 category: category,
+                projectId: projectId,
               ),
             ),
           ),

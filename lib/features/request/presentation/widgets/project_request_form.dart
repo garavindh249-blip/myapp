@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/widgets/app_button.dart';
+import '../../../../core/auth/auth_guard.dart';
 import '../../../../features/auth/auth_controller.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
 import '../../providers/request_providers.dart';
@@ -30,11 +31,60 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
   bool _submitting = false;
   int _descriptionLength = 0;
 
+  /// Set when a submitted-while-guest form is restored after login. The actual
+  /// submit runs once, after the first frame, so validation can run again.
+  bool _resumeSubmitOnce = false;
+
+  /// Prevents scheduling the same post-login restore on every rebuild.
+  bool _resumeCheckScheduled = false;
+
   @override
   void initState() {
     super.initState();
     _descriptionController.addListener(_onDescriptionChanged);
     _prefillFromProfile();
+    // Reading/clearing the pending action inside initState would modify a
+    // provider during the build phase, so restore on the first frame instead.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _restorePendingSubmission();
+    });
+  }
+
+  /// Restores every value the guest typed before login and schedules a single
+  /// revalidated submit. `takePendingAction` clears the action synchronously, so
+  /// a rebuild cannot submit the same request twice.
+  void _restorePendingSubmission() {
+    final pending = takePendingAction(
+      ref,
+      type: ProtectedActionType.submitRequest,
+    );
+    final extra = pending?.extra;
+    if (extra == null) return;
+
+    setState(() {
+      _nameController.text = extra['name'] as String? ?? _nameController.text;
+      _collegeController.text =
+          extra['college'] as String? ?? _collegeController.text;
+      _titleController.text = extra['title'] as String? ?? '';
+      _descriptionController.text = extra['description'] as String? ?? '';
+      _descriptionLength = _descriptionController.text.length;
+
+      final isoDate = extra['date'] as String?;
+      final date = isoDate == null ? null : DateTime.tryParse(isoDate);
+      if (date != null) {
+        _selectedDate = date;
+        _dateController.text = _formatDate(date);
+      }
+      _resumeSubmitOnce = _selectedDate != null;
+    });
+
+    if (_resumeSubmitOnce) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _resumeSubmitOnce = false;
+        _submit();
+      });
+    }
   }
 
   void _prefillFromProfile() {
@@ -153,6 +203,27 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedDate == null) return;
 
+    // Submitting is the protected action. Guests fill and validate the form,
+    // then land here: the values are queued in the pending action and restored
+    // by a fresh form after login, which revalidates and submits once.
+    final extra = <String, dynamic>{
+      'name': _nameController.text.trim(),
+      'college': _collegeController.text.trim(),
+      'title': _titleController.text.trim(),
+      'description': _descriptionController.text.trim(),
+      'date': _selectedDate!.toIso8601String(),
+    };
+
+    await executeWithAuth(
+      ref: ref,
+      context: context,
+      type: ProtectedActionType.submitRequest,
+      extra: extra,
+      onAuthenticated: _performSubmit,
+    );
+  }
+
+  Future<void> _performSubmit() async {
     final totalStopwatch = Stopwatch()..start();
     // RELEASED (Step 9): kDebugMode, not debugPrint — `debugPrint` survives in
     // release builds, and the catch below interpolated the raw exception, which
@@ -228,6 +299,23 @@ class _ProjectRequestFormState extends ConsumerState<ProjectRequestForm> {
 
   @override
   Widget build(BuildContext context) {
+    // If the form stayed mounted behind the pushed login screen, its initState
+    // has already run. As soon as an account is present and a submission is
+    // waiting, restore and revalidate it here; `takePendingAction` guarantees
+    // the submit happens at most once even if both paths race.
+    final signedIn = ref.watch(authStateProvider).valueOrNull != null;
+    final pending = ref.watch(pendingActionProvider);
+    if (signedIn &&
+        pending?.type == ProtectedActionType.submitRequest &&
+        !_resumeCheckScheduled) {
+      _resumeCheckScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _resumeCheckScheduled = false;
+        _restorePendingSubmission();
+      });
+    }
+
     ref.listen(userProfileProvider, (previous, next) {
       final profile = next.valueOrNull;
       if (profile != null) {

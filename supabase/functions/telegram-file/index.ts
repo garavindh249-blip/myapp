@@ -5,6 +5,7 @@ import {
   verifyFirebaseToken,
   Caller,
 } from '../_shared/firebase-auth.ts';
+import { getDoc } from '../_shared/firestore-admin.ts';
 import { getTelegramFileStream } from '../_shared/telegram.ts';
 
 const FIRESTORE_PROJECT = 'student-project-app-4827';
@@ -64,7 +65,67 @@ async function mayReadChatCached(
   return allowed;
 }
 
-Deno.serve(async (req: Request) => {
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function imageContainsFileId(value: unknown, fileId: string): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const map = value as Record<string, unknown>;
+  return map['fileId'] === fileId || map['thumbFileId'] === fileId;
+}
+
+function imageListContainsFileId(value: unknown, fileId: string): boolean {
+  if (!Array.isArray(value)) return false;
+  return value.some((entry) => imageContainsFileId(entry, fileId));
+}
+
+/**
+ * Public project media is readable by guests because the published project
+ * document is already public. Before streaming, confirm the requested fileId is
+ * actually referenced by that published project's public image fields. This
+ * prevents using `purpose=project` as a generic unauthenticated tunnel for
+ * chat media or paid archive file IDs.
+ */
+async function isPublicProjectImageFile(
+  projectId: string,
+  fileId: string,
+  getDocFn: TelegramFileDeps['getDoc'],
+): Promise<boolean> {
+  const snap = await getDocFn(`projects/${projectId}`);
+  if (!snap.exists) return false;
+
+  const data = snap.data;
+  if (data['published'] !== true) return false;
+
+  if (imageContainsFileId(data['homeImage'], fileId)) return true;
+  if (imageListContainsFileId(data['images'], fileId)) return true;
+  if (imageListContainsFileId(data['previewImages'], fileId)) return true;
+  return false;
+}
+
+export interface TelegramFileDeps {
+  extractBearerToken: typeof extractBearerToken;
+  isOwnerCaller: typeof isOwnerCaller;
+  verifyFirebaseToken: typeof verifyFirebaseToken;
+  getDoc: typeof getDoc;
+  getTelegramFileStream: typeof getTelegramFileStream;
+}
+
+const defaultDeps: TelegramFileDeps = {
+  extractBearerToken,
+  isOwnerCaller,
+  verifyFirebaseToken,
+  getDoc,
+  getTelegramFileStream,
+};
+
+export async function handler(
+  req: Request,
+  deps: TelegramFileDeps = defaultDeps,
+): Promise<Response> {
   const origin = req.headers.get('origin');
   const corsResponse = handleCors(req);
   if (corsResponse) return corsResponse;
@@ -92,21 +153,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const token = extractBearerToken(req);
-    // Any valid signed-in token (including anonymous) may read media.
-    if (!token) {
-      return new Response(
-        JSON.stringify({ error: 'Missing Authorization header' }),
-        { status: 401, headers: { ...headers, 'Content-Type': 'application/json' } },
-      );
-    }
-
-    const caller = await verifyFirebaseToken(token);
-    const isOwner = isOwnerCaller(caller);
-
     const url = new URL(req.url);
     const fileId = url.searchParams.get('fileId');
-    if (!fileId) {
+    if (!isNonEmptyString(fileId)) {
       return new Response(
         JSON.stringify({ error: 'Missing fileId query param' }),
         { status: 400, headers: { ...headers, 'Content-Type': 'application/json' } },
@@ -116,19 +165,14 @@ Deno.serve(async (req: Request) => {
     // Ownership is decided by an EXPLICIT `purpose`, never by the presence or
     // absence of `chatId`.
     //
-    // Previously the whole check was wrapped in `if (chatId) {...}`, so simply
-    // omitting `chatId` skipped authorization entirely and any signed-in user
-    // could read ANY Telegram file by guessing or leaking its `file_id`. That
-    // also exposed paid project archives once they were added, because
-    // `telegram-upload` published chat and project files to the same channel.
-    //
-    // Now `purpose` is mandatory and defaults to the strictest branch:
-    //   chat    - requires `chatId` AND read access to that chat.
-    //   project - project imagery, which is already readable by any signed-in
-    //             user through the published `projects` documents themselves.
-    //   archive - ALWAYS refused. A project's ZIP is the paid deliverable and is
-    //             served only by `project-download`, after it independently
-    //             verifies a verified purchase for the requesting student.
+    //   chat    - requires a valid Firebase bearer token AND read access to the
+    //             requested chat.
+    //   project - public project imagery. Guests may read it because published
+    //             project docs are public; the requested fileId must belong to
+    //             that published project's public image fields so this endpoint
+    //             cannot be used as a generic tunnel for chat/paid archive files.
+    //   archive - ALWAYS refused. Paid ZIPs are served only by
+    //             `project-download` after purchase verification.
     const purpose = url.searchParams.get('purpose') ?? 'chat';
 
     if (purpose === 'archive') {
@@ -145,9 +189,51 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (purpose === 'chat') {
+    if (purpose === 'project') {
+      const token = deps.extractBearerToken(req);
+      if (token) {
+        // Signed-in users keep the previous behaviour. Token is still
+        // verified so an invalid/stale bearer does not gain access.
+        await deps.verifyFirebaseToken(token);
+      } else {
+        // Guests may read only public project imagery. Require projectId and
+        // confirm the fileId is referenced by that published project's public
+        // image fields, so this cannot fetch chat or paid archive files.
+        const projectId = url.searchParams.get('projectId');
+        if (
+          !isNonEmptyString(projectId) ||
+          projectId.includes('/') ||
+          projectId.length > 512
+        ) {
+          return new Response(
+            JSON.stringify({ error: 'Missing or invalid projectId' }),
+            { status: 400, headers: { ...headers, 'Content-Type': 'application/json' } },
+          );
+        }
+
+        const allowed = await isPublicProjectImageFile(projectId, fileId, deps.getDoc);
+        if (!allowed) {
+          return new Response(
+            JSON.stringify({ error: 'Forbidden: project image not found' }),
+            { status: 403, headers: { ...headers, 'Content-Type': 'application/json' } },
+          );
+        }
+      }
+    } else {
+      const token = deps.extractBearerToken(req);
+      // Chat media requires a valid signed-in token (including anonymous).
+      if (!token) {
+        return new Response(
+          JSON.stringify({ error: 'Missing Authorization header' }),
+          { status: 401, headers: { ...headers, 'Content-Type': 'application/json' } },
+        );
+      }
+
+      const caller = await deps.verifyFirebaseToken(token);
+      const isOwner = deps.isOwnerCaller(caller);
+
       const chatId = url.searchParams.get('chatId');
-      if (!chatId) {
+      if (!isNonEmptyString(chatId)) {
         return new Response(
           JSON.stringify({ error: 'Missing chatId query param' }),
           { status: 400, headers: { ...headers, 'Content-Type': 'application/json' } },
@@ -162,7 +248,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const { stream, mime, fileName, size } = await getTelegramFileStream(fileId);
+    const { stream, mime, fileName, size } = await deps.getTelegramFileStream(fileId);
 
     const responseHeaders = new Headers(headers);
     responseHeaders.set('Content-Type', mime);
@@ -212,4 +298,8 @@ Deno.serve(async (req: Request) => {
       { status, headers: { ...headers, 'Content-Type': 'application/json' } },
     );
   }
-});
+}
+
+if (import.meta.main) {
+  Deno.serve((req: Request) => handler(req));
+}

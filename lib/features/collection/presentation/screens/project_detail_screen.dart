@@ -7,6 +7,7 @@ import '../../../../features/chat/presentation/screens/chat_screen.dart';
 
 import '../../../../constants/project_constants.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/auth/auth_guard.dart';
 import '../../data/demo_url.dart';
 import '../../data/demo_video_url.dart';
 import '../../models/project.dart';
@@ -102,18 +103,19 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
           images: previews,
           initialIndex: index,
           category: project.category,
+          projectId: project.id,
           title: project.title,
         ),
       ),
     );
   }
 
-  /// Hero image height clamped to ~40% of available viewport, between 160 and
-  /// 260 dp so short screens never starve the body while tall screens keep a
-  /// generous gallery.
+  /// Hero image height clamped to ~30% of available viewport, between 140 and
+  /// 220 dp so mobile viewports never get overwhelmed by the banner while
+  /// still giving a clean preview.
   static double _heroHeight(BuildContext context) {
     final screenH = MediaQuery.sizeOf(context).height;
-    return (screenH * 0.40).clamp(160.0, 260.0);
+    return (screenH * 0.30).clamp(140.0, 220.0);
   }
 
   Widget _appBarButton({
@@ -154,6 +156,30 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
     final isOwner = ref.watch(ownerStatusProvider);
     final scheme = Theme.of(context).colorScheme;
 
+    // Resume a protected action that was queued before login. `takePendingAction`
+    // clears it before running, so two rebuilds (or both the detail screen and a
+    // child button) can never perform the same write twice.
+    final pending = ref.watch(pendingActionProvider);
+    if (pending != null &&
+        pending.entityId == project.id &&
+        (pending.type == ProtectedActionType.saveProject ||
+            pending.type == ProtectedActionType.messageOwner)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final action = takePendingAction(
+          ref,
+          type: pending.type,
+          entityId: project.id,
+        );
+        if (action == null) return;
+        if (!mounted) return;
+        if (action.type == ProtectedActionType.saveProject) {
+          _toggleSaved(project, false);
+        } else if (action.type == ProtectedActionType.messageOwner) {
+          openProjectChat(context, ref, project);
+        }
+      });
+    }
+
     return Scaffold(
       body: Column(
         children: [
@@ -173,7 +199,13 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                     _appBarButton(
                       icon: saved ? Icons.bookmark : Icons.bookmark_border,
                       color: saved ? AppTheme.brandGold : AppTheme.onMedia,
-                      onPressed: () => _toggleSaved(project, saved),
+                      onPressed: () => executeWithAuth(
+                        ref: ref,
+                        context: context,
+                        type: ProtectedActionType.saveProject,
+                        entityId: project.id,
+                        onAuthenticated: () => _toggleSaved(project, saved),
+                      ),
                     ),
                     if (isOwner)
                       _appBarButton(
@@ -271,6 +303,8 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       runSpacing: 8,
                       children: [
                         OutlinedButton.icon(
+                          // Opening the conversation is free for guests; Send
+                          // inside it is the protected action.
                           onPressed: () =>
                               openProjectChat(context, ref, project),
                           icon: Icon(Icons.chat_bubble_outline, size: 18),
@@ -311,6 +345,10 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                     ],
                     SizedBox(height: 16),
                     _ExpandableShortDescription(description: project.shortDescription),
+                    SizedBox(height: 16),
+                    _SellerInfoSection(createdBy: project.createdBy),
+                    SizedBox(height: 16),
+                    _DeliveryArchiveSection(archive: project.archive, price: project.price),
                     // Preview gallery. Renders nothing when the project has no
                     // previews, so legacy and cover-only projects look unchanged.
                     if (project.galleryImages.isNotEmpty) ...[
@@ -318,6 +356,7 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                       ProjectImageGallery(
                         images: project.galleryImages,
                         category: project.category,
+                        projectId: project.id,
                         onOpen: (index) => _openPreview(project, index),
                       ),
                     ],
@@ -386,7 +425,12 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
                     RunGuideSection(
                       runGuideWindows: project.runGuideWindows,
                       runGuideLinux: project.runGuideLinux,
-                      onMessageUs: (ctx, _) => openProjectChat(ctx, ref, project),
+                      onMessageUs: (ctx, _) => openProjectChat(
+                        ctx,
+                        ref,
+                        project,
+                        intent: ProjectChatIntent.runHelp,
+                      ),
                     ),
 
                     SizedBox(height: 8),
@@ -596,6 +640,7 @@ class _Gallery extends StatelessWidget {
         image: ProjectImage(fileId: '', thumbFileId: '', fileName: '', size: 0),
         isThumbnail: false,
         category: project.category,
+        projectId: project.id,
       );
     }
 
@@ -603,6 +648,7 @@ class _Gallery extends StatelessWidget {
       key: ValueKey('cover_${cover.fileId}'),
       image: cover,
       category: project.category,
+      projectId: project.id,
     );
   }
 }
@@ -753,6 +799,132 @@ class _SectionTitle extends StatelessWidget {
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.bold,
         color: Theme.of(context).colorScheme.onSurface,
+      ),
+    );
+  }
+}
+
+class _SellerInfoSection extends StatelessWidget {
+  final String createdBy;
+
+  const _SellerInfoSection({required this.createdBy});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            child: const Icon(Icons.person_outline),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Project Creator',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.onSurface,
+                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  createdBy.isNotEmpty ? 'Community Author' : 'Project Owner',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeliveryArchiveSection extends StatelessWidget {
+  final ProjectArchive? archive;
+  final int price;
+
+  const _DeliveryArchiveSection({required this.archive, required this.price});
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasValidArchive = archive != null && archive!.isValid;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.folder_zip_outlined, color: scheme.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Deliverable & Delivery',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: scheme.onSurface,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (hasValidArchive) ...[
+            Text(
+              'Archive: ${archive!.fileName} (${_formatBytes(archive!.size)})',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              price > 0
+                  ? 'Includes full source code and run guides. Download available after successful purchase verification.'
+                  : 'Includes full source code and run guides. Free access and download available.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ] else ...[
+            Text(
+              price > 0
+                  ? 'Paid project deliverable managed via direct verification and secure download.'
+                  : 'Free project access and run guide instructions provided.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ],
       ),
     );
   }

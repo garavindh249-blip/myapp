@@ -7,7 +7,7 @@ import '../../../shared/cache/persistent_byte_cache.dart';
 /// the app's temporary directory (`project_images/`); on web it is a no-op
 /// and the in-memory tier is the primary cache (the browser HTTP cache may
 /// also cover `telegram-file` requests).
-final PersistentByteCache projectImageCache = PersistentByteCache(
+PersistentByteCache projectImageCache = PersistentByteCache(
   store: createPlatformByteStore(folderName: 'project_images'),
 );
 

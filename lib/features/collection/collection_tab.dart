@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models/project.dart';
-import 'presentation/widgets/collection_cat_chips.dart';
 import 'presentation/widgets/collection_grid.dart';
 import 'presentation/widgets/collection_header.dart';
+import 'presentation/widgets/domain_chips.dart';
 import 'presentation/widgets/skeleton_collection_grid.dart';
 import 'providers/collection_providers.dart';
 
@@ -28,12 +28,16 @@ class _CollectionTabState extends ConsumerState<CollectionTab> {
     super.dispose();
   }
 
-  /// True when a search term or category is narrowing the list, which decides
+  /// True when a search term, domain, type or level is narrowing the list, which decides
   /// between the "no results" message and the plain empty state.
   bool _isFiltered(WidgetRef ref) {
     final query = ref.watch(searchQueryProvider);
+    final domain = ref.watch(selectedDomainProvider);
     final category = ref.watch(selectedCategoryProvider);
-    return query.isNotEmpty || category != null;
+    final level = ref.watch(selectedLevelProvider);
+    final priceMin = ref.watch(projectPriceMinProvider);
+    final priceMax = ref.watch(projectPriceMaxProvider);
+    return query.isNotEmpty || domain != null || category != null || level != null || priceMin != null || priceMax != null;
   }
 
   @override
@@ -54,9 +58,9 @@ class _CollectionTabState extends ConsumerState<CollectionTab> {
                   searchController: _searchController,
                   embedded: widget.embedded,
                 ),
-                SizedBox(height: 12),
-                CollectionCatChips(),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
+                const DomainChips(),
+                const SizedBox(height: 12),
                 Expanded(child: _body(context, projectsAsync)),
               ],
             ),
@@ -98,6 +102,11 @@ class _CollectionTabState extends ConsumerState<CollectionTab> {
         ref.invalidate(publishedProjectsProvider);
         ref.invalidate(ownerProjectsProvider);
       },
+      // Show Clear filters only when something actually narrowed the list
+      // AND there are no results; otherwise leave it null (Retry covers errors).
+      onClearFilters: filtered && projects.isEmpty
+          ? () => clearExploreFilters(ref)
+          : null,
     );
   }
 }

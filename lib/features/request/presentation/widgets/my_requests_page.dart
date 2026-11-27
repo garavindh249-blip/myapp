@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/auth/auth_guard.dart';
 import '../../constants/request_status.dart';
+import '../../../auth/auth_controller.dart' show authStateProvider;
 import '../../providers/request_providers.dart';
 import '../../models/project_request.dart';
+import '../../../chat/presentation/screens/chat_screen.dart';
+import '../../../chat/providers/chat_providers.dart';
 
 class MyRequestsPage extends ConsumerWidget {
   /// When true the page is embedded in the Request hub, so its own app bar is
   /// hidden and the hub supplies the title and top safe area.
   final bool embedded;
 
-  MyRequestsPage({super.key, this.embedded = false});
+  const MyRequestsPage({super.key, this.embedded = false});
 
   static String _formatDate(Timestamp timestamp) {
     final date = timestamp.toDate();
@@ -22,6 +26,22 @@ class MyRequestsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isGuest = ref.watch(authStateProvider).valueOrNull == null;
+    if (isGuest) {
+      return Scaffold(
+        appBar: embedded
+            ? null
+            : AppBar(
+                title: Text('My Requests'),
+                elevation: 0,
+                surfaceTintColor: Colors.transparent,
+              ),
+        body: SafeArea(
+          child: _guestEmptyState(context, ref),
+        ),
+      );
+    }
+
     final requestsAsync = ref.watch(myRequestsStreamProvider);
 
     final content = requestsAsync.when(
@@ -50,12 +70,23 @@ class MyRequestsPage extends ConsumerWidget {
         return Center(
           child: Padding(
             padding: EdgeInsets.all(24),
-            child: Text(
-              'Could not load your requests. Please try again.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Could not load your requests. Please try again.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => ref.invalidate(myRequestsStreamProvider),
+                  icon: Icon(Icons.refresh),
+                  label: Text('Retry'),
+                ),
+              ],
             ),
           ),
         );
@@ -71,6 +102,61 @@ class MyRequestsPage extends ConsumerWidget {
               surfaceTintColor: Colors.transparent,
             ),
       body: embedded ? SafeArea(child: content) : content,
+    );
+  }
+
+  Widget _guestEmptyState(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Icon(
+                Icons.assignment_outlined,
+                size: 48,
+                color: scheme.primary,
+              ),
+            ),
+            SizedBox(height: 24),
+            Text(
+              'Log in to track requests',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Your submitted project requests and their status live with '
+              'your account. Log in to see them, or keep browsing as a guest.',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => executeWithAuth(
+                ref: ref,
+                context: context,
+                type: ProtectedActionType.signIn,
+                onAuthenticated: () {},
+              ),
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Log in'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -219,6 +305,39 @@ class _RequestCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: Consumer(
+                builder: (context, ref, child) {
+                  return OutlinedButton.icon(
+                    onPressed: () {
+                      final uid = ref.read(currentUidProvider);
+                      if (uid == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('You are not signed in.')),
+                        );
+                        return;
+                      }
+                      final chatId = request.chatId;
+                      if (chatId == null || chatId.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Conversation is not available for this request.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      openChat(context, chatId);
+                    },
+                    icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                    label: const Text('View Conversation'),
+                  );
+                },
+              ),
             ),
           ],
         ),

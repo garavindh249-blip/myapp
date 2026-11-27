@@ -4,7 +4,7 @@ class RupeePriceText extends StatelessWidget {
   final int price;
   final TextStyle? style;
 
-  RupeePriceText({super.key, required this.price, this.style});
+  const RupeePriceText({super.key, required this.price, this.style});
 
   String _indianFormat(int n) {
     final s = n.abs().toString();
@@ -18,6 +18,19 @@ class RupeePriceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (price == 0) {
+      return Text(
+        'Free',
+        style: style?.copyWith(
+          color: isDark ? Colors.greenAccent.shade200 : Colors.green.shade700,
+          fontWeight: FontWeight.bold,
+        ) ?? TextStyle(
+          color: isDark ? Colors.greenAccent.shade200 : Colors.green.shade700,
+          fontWeight: FontWeight.bold,
+        ),
+      );
+    }
     return Text('₹${_indianFormat(price)}', style: style);
   }
 }

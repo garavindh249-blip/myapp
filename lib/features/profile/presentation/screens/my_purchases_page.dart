@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../../core/auth/auth_guard.dart';
+import '../../../auth/auth_controller.dart' show authStateProvider;
 import '../../../collection/models/project_image.dart';
 import '../../../collection/presentation/widgets/category_gradient.dart';
 import '../../../collection/presentation/widgets/price_text.dart';
@@ -44,8 +47,37 @@ class _MyPurchasesPageState extends ConsumerState<MyPurchasesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final purchasesAsync = ref.watch(myPurchasesProvider);
     final scheme = Theme.of(context).colorScheme;
+
+    // Guests can open this page. There is nothing personal to list until they
+    // log in, and the login request is a button here, not a redirect.
+    final user = ref.watch(authStateProvider).valueOrNull;
+    if (user == null) {
+      return Scaffold(
+        appBar: widget.embedded ? null : ProfileAppBar(title: 'My Purchases'),
+        body: SafeArea(
+          child: ProfileEmptyView(
+            icon: Icons.shopping_bag_outlined,
+            title: 'Log in to see your purchases',
+            subtitle:
+                'Purchases are tied to your account, along with secure '
+                'downloads. Log in to see them, or keep browsing as a guest.',
+            action: FilledButton.icon(
+              onPressed: () => executeWithAuth(
+                ref: ref,
+                context: context,
+                type: ProtectedActionType.signIn,
+                onAuthenticated: () {},
+              ),
+              icon: const Icon(Icons.login, size: 18),
+              label: const Text('Log in'),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final purchasesAsync = ref.watch(myPurchasesProvider);
 
     final content = RefreshIndicator(
       onRefresh: () async => ref.invalidate(myPurchasesProvider),
@@ -110,17 +142,21 @@ class _MyPurchasesPageState extends ConsumerState<MyPurchasesPage> {
   }
 }
 
-class _EmptyState extends StatelessWidget {
+class _EmptyState extends ConsumerWidget {
   const _EmptyState();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ProfileEmptyView(
       icon: Icons.shopping_bag_outlined,
       title: 'No Purchases Yet',
       subtitle: 'Projects you purchase will appear here.',
       action: OutlinedButton.icon(
-        onPressed: () => context.go('/collection'),
+        onPressed: () {
+          FocusScope.of(context).unfocus();
+          ref.read(homeTabIndexProvider.notifier).state = 0;
+          context.go('/home');
+        },
         icon: Icon(Icons.storefront_outlined, size: 18),
         label: Text('Explore Projects'),
         style: OutlinedButton.styleFrom(
@@ -158,6 +194,7 @@ class _PurchaseCard extends StatelessWidget {
                 _Thumbnail(
                   cover: project?.coverImage,
                   category: project?.category ?? 'Other',
+                  projectId: purchase.projectId,
                 ),
                 SizedBox(width: 14),
                 Expanded(
@@ -346,8 +383,13 @@ class _NoArchiveNote extends StatelessWidget {
 class _Thumbnail extends StatelessWidget {
   final ProjectImage? cover;
   final String category;
+  final String? projectId;
 
-  const _Thumbnail({required this.cover, required this.category});
+  const _Thumbnail({
+    required this.cover,
+    required this.category,
+    this.projectId,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -361,6 +403,7 @@ class _Thumbnail extends StatelessWidget {
                 image: cover!,
                 isThumbnail: true,
                 category: category,
+                projectId: projectId,
               )
             : _gradient(),
       ),

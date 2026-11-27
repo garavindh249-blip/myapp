@@ -28,32 +28,9 @@ class RunGuideSection extends StatefulWidget {
   State<RunGuideSection> createState() => _RunGuideSectionState();
 }
 
-class _RunGuideSectionState extends State<RunGuideSection>
-    with SingleTickerProviderStateMixin {
+class _RunGuideSectionState extends State<RunGuideSection> {
   bool _expanded = false;
   int _activeOs = 0; // 0 = Windows, 1 = Linux
-
-  late final AnimationController _animController;
-  late final Animation<double> _heightAnim;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    );
-    _heightAnim = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeInOut,
-    );
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
 
   List<GuideStep> get _parsedWindows => parseRunGuide(widget.runGuideWindows);
   List<GuideStep> get _parsedLinux => parseRunGuide(widget.runGuideLinux);
@@ -63,8 +40,6 @@ class _RunGuideSectionState extends State<RunGuideSection>
   void _toggleExpand() {
     setState(() {
       _expanded = !_expanded;
-      if (_expanded) _animController.forward();
-      else _animController.reverse();
     });
   }
 
@@ -124,7 +99,7 @@ class _RunGuideSectionState extends State<RunGuideSection>
                               fontWeight: FontWeight.bold,
                             ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       ...step.blocks.expand((block) =>
                           _buildBlock(block, context, scheme)),
                     ],
@@ -137,7 +112,7 @@ class _RunGuideSectionState extends State<RunGuideSection>
                 padding: const EdgeInsets.only(left: 13),
                 child: Container(
                   width: 2,
-                  height: 24,
+                  height: 10,
                   color: scheme.outlineVariant,
                 ),
               ),
@@ -162,13 +137,13 @@ class _RunGuideSectionState extends State<RunGuideSection>
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
       ];
     }
     if (block is GuideBlockListItem) {
       return [
         Padding(
-          padding: const EdgeInsets.only(left: 8, bottom: 2),
+          padding: const EdgeInsets.only(left: 8, bottom: 4),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -200,71 +175,76 @@ class _RunGuideSectionState extends State<RunGuideSection>
     }
     if (block is GuideBlockCode) {
       return [
-        Stack(
-          children: [
-            Container(
-              constraints: const BoxConstraints(maxWidth: double.infinity),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SelectionArea(
-                    child: Text(
-                      block.content,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        color: scheme.onSurface,
+        Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.outlineVariant, width: 1),
+          ),
+          child: Stack(
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: double.infinity),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SelectionArea(
+                      child: Text(
+                        block.content,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 13,
+                          color: scheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Material(
-                color: Colors.transparent,
-                child: IconButton(
-                  icon: Icon(Icons.copy, size: 18, color: scheme.onSurfaceVariant),
-                  tooltip: 'Copy',
-                  onPressed: () => _copyCode(block.content, context),
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Material(
+                  color: Colors.transparent,
+                  child: IconButton(
+                    icon: Icon(Icons.copy, size: 18, color: scheme.onSurfaceVariant),
+                    tooltip: 'Copy',
+                    onPressed: () => _copyCode(block.content, context),
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
       ];
     }
     if (block is GuideBlockExpectedOutput) {
       return [
         Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 2),
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Expected output',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSecondaryContainer,
-                    fontWeight: FontWeight.w600,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Expected output',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -275,25 +255,29 @@ class _RunGuideSectionState extends State<RunGuideSection>
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.outlineVariant, width: 1),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: SelectionArea(
-                child: Text(
-                  block.content,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: double.infinity),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SelectionArea(
+                  child: Text(
+                    block.content,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
       ];
     }
     return [];
@@ -312,50 +296,40 @@ class _RunGuideSectionState extends State<RunGuideSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Collapsed header — fixed 48dp, single-line title + subtitle
+        // Collapsed header — fixed 52dp, single-line title + subtitle using Column with Flexible and maxLines
         InkWell(
           onTap: _toggleExpand,
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            height: 48,
+            height: 52,
             child: Row(
               children: [
                 const SizedBox(width: 4),
                 Icon(Icons.terminal, size: 22, color: scheme.primary),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Row(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Wrap title so it shrinks when text scale makes it too tall.
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'How to run this project',
-                                maxLines: 1,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                subtitle,
-                                maxLines: 1,
-                                style: const TextStyle(fontSize: 10, color: Colors.grey),
-                              ),
-                            ),
-                          ],
+                      Flexible(
+                        child: Text(
+                          'How to run this project',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                         ),
                       ),
                     ],
@@ -371,60 +345,46 @@ class _RunGuideSectionState extends State<RunGuideSection>
             ),
           ),
         ),
-        // Expanded body — scrollable so it never overflows vertically
-        SizeTransition(
-          sizeFactor: _heightAnim,
-          axisAlignment: -1.0,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_hasBoth) ...[
-                    SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment<int>(
-                          value: 0,
-                          label: Text('Windows', style: TextStyle(fontSize: 12)),
-                        ),
-                        ButtonSegment<int>(
-                          value: 1,
-                          label: Text('Linux', style: TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                      selected: {_activeOs},
-                      onSelectionChanged: (set) {
-                        if (set.isNotEmpty) setState(() => _activeOs = set.first);
-                      },
-                      style: ButtonStyle(
-                        minimumSize: MaterialStateProperty.all(const Size(48, 36)),
-                      ),
-                    ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.antiAlias,
+          child: _expanded
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     const SizedBox(height: 12),
-                  ],
-                  _buildSteps(
-                    _activeOs == 0 ? _parsedWindows : _parsedLinux,
-                    context,
-                  ),
-                  const SizedBox(height: 8),
-                  if (widget.onMessageUs != null) ...[
-                    TextButton.icon(
-                      onPressed: () => widget.onMessageUs!(context, null),
-                      icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                      label: const Text('Stuck? Message us'),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 48),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    if (_hasBoth) ...[
+                      Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SegmentedButton<int>(
+                            segments: const [
+                              ButtonSegment(value: 0, label: Text('Windows')),
+                              ButtonSegment(value: 1, label: Text('Linux')),
+                            ],
+                            selected: {_activeOs},
+                            onSelectionChanged: (val) => setState(() => _activeOs = val.first),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                    ],
+                    _buildSteps(_activeOs == 0 ? _parsedWindows : _parsedLinux, context),
+                    if (widget.onMessageUs != null) ...[
+                      const SizedBox(height: 16),
+                      Center(
+                        child: OutlinedButton.icon(
+                          onPressed: () => widget.onMessageUs!(context, null),
+                          icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                          label: const Text('Message owner about setup'),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ),
-          ),
+                )
+              : const SizedBox.shrink(),
         ),
       ],
     );

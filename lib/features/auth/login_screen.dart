@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/auth/auth_guard.dart';
+import '../../core/router/app_router.dart';
 import '../../shared/widgets/app_button.dart';
 import '../profile/constants/app_info.dart';
 import 'auth_controller.dart';
@@ -16,11 +20,47 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _loading = false;
 
+  void _navigateToReturnRoute() {
+    final uid = ref.read(authStateProvider).valueOrNull?.uid ??
+        FirebaseAuth.instance.currentUser?.uid;
+    final pending = ref.read(pendingActionProvider);
+
+    // A message typed as a guest is sent from their real chat. The pending
+    // action is deliberately NOT cleared here: ChatScreen consumes it right
+    // before sending, which is what makes it happen exactly once (including
+    // the case where the router first detours through profile setup).
+    if (pending != null &&
+        pending.type == ProtectedActionType.sendMessage &&
+        uid != null) {
+      // Land back in the shell on Messages. The chat screen there consumes the
+      // pending text and sends it once, after the profile/identity is ready.
+      ref.read(homeTabIndexProvider.notifier).state = 2;
+      context.go('/home');
+      return;
+    }
+
+    // The guest was filling the Request form (tab 1). Reopen that tab; the form
+    // restores the pending payload and submits once after revalidation.
+    if (pending != null && pending.type == ProtectedActionType.submitRequest) {
+      ref.read(homeTabIndexProvider.notifier).state = 1;
+      context.go('/home');
+      return;
+    }
+
+    final from = GoRouterState.of(context).uri.queryParameters['from'];
+    if (isValidInternalRoute(from)) {
+      context.go(from!);
+    } else {
+      context.go('/home');
+    }
+  }
+
   Future<void> _signInWithGoogle() async {
     if (_loading) return;
     setState(() => _loading = true);
     try {
       await ref.read(authControllerProvider).signInWithGoogle();
+      if (mounted) _navigateToReturnRoute();
     } on AuthException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
@@ -31,16 +71,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// DEVELOPMENT ONLY — see [kTestLoginEnabled].
-  ///
-  /// Signs in to the real Firebase test account. Navigation is left to the
-  /// router: [authStateProvider] changes and the existing redirect sends the
-  /// user to /home (or /setup on a first-ever sign-in with no profile yet),
-  /// which is the same path "Continue with Google" takes.
   Future<void> _testLogin() async {
     if (_loading) return;
     setState(() => _loading = true);
     try {
       await ref.read(authControllerProvider).signInWithTestEmailAndPassword();
+      if (mounted) _navigateToReturnRoute();
     } on AuthException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
@@ -56,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _loading = true);
     try {
       await ref.read(authControllerProvider).signInWithTestAccount();
+      if (mounted) _navigateToReturnRoute();
     } on AuthException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
@@ -220,6 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           onPressed: _signInWithGoogle,
                           loading: _loading,
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
@@ -241,12 +279,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               SizedBox(width: 14),
-                              Text(
-                                'Continue with Google',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.2,
+                              Flexible(
+                                child: Text(
+                                  'Continue with Google',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.2,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -280,11 +321,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(Icons.bolt_rounded, size: 20),
                                   SizedBox(width: 8),
-                                  Text('Test Login'),
+                                  Flexible(child: Text('Test Login', overflow: TextOverflow.ellipsis)),
                                   SizedBox(width: 10),
                                   Container(
                                     padding: EdgeInsets.symmetric(
@@ -334,17 +376,85 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ),
                         ],
+                        SizedBox(height: 16),
+                        TextButton(
+                          onPressed: _loading ? null : () {
+                            ref.read(pendingActionProvider.notifier).state = null;
+                            context.go('/home');
+                          },
+                          child: Text(
+                            'Explore as Guest',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.brandGold,
+                            ),
+                          ),
+                        ),
                         SizedBox(height: 20),
 
                         // Terms and Privacy
-                        Text(
-                          'By continuing you agree to our Terms of Use and Privacy Policy.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.4,
-                            color: Colors.white.withValues(alpha: 0.55),
-                          ),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'By continuing you agree to our ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => context.push('/terms'),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                                child: Text(
+                                  'Terms of Use',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.4,
+                                    color: AppTheme.brandGold,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              ' and ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => context.push('/privacy'),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                                child: Text(
+                                  'Privacy Policy',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.4,
+                                    color: AppTheme.brandGold,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

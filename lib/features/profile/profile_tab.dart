@@ -17,10 +17,19 @@ import 'presentation/widgets/profile_state_views.dart';
 import 'presentation/widgets/theme_settings_tile.dart';
 
 /// The Profile tab: who you are, then the way into everything else.
-class ProfileTab extends ConsumerWidget {
+class ProfileTab extends ConsumerStatefulWidget {
   const ProfileTab({super.key});
 
+  @override
+  ConsumerState<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends ConsumerState<ProfileTab> {
+  bool _isLoggingOut = false;
+
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    if (_isLoggingOut) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -46,19 +55,23 @@ class ProfileTab extends ConsumerWidget {
 
     if (confirmed != true) return;
 
+    setState(() => _isLoggingOut = true);
+
     try {
       // Only signs out of Firebase and Google. The users/{uid} document is
       // left in place on purpose.
       await ref.read(authControllerProvider).signOut();
       // The router's auth listener redirects to /login on its own.
     } on AuthException catch (e) {
-      if (context.mounted) {
+      if (mounted) {
+        setState(() => _isLoggingOut = false);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (_) {
-      if (context.mounted) {
+      if (mounted) {
+        setState(() => _isLoggingOut = false);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -69,9 +82,80 @@ class ProfileTab extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profileAsync = ref.watch(userProfileProvider);
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final authAsync = ref.watch(authStateProvider);
+    final user = authAsync.valueOrNull;
+
+    if (user == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 44,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  SizedBox(height: 24),
+                  Text(
+                    'Guest Explorer',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Sign in to save projects, message owners, request custom projects, and manage your campus portfolio.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                      height: 1.4,
+                    ),
+                  ),
+                  SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: () => context.push('/login?from=${Uri.encodeComponent('/home')}'),
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(
+                        'Sign In / Register',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final profileAsync = ref.watch(userProfileProvider);
     final isOwner = ref.watch(ownerStatusProvider);
     const appName = AppInfo.appName;
 
@@ -133,9 +217,9 @@ class ProfileTab extends ConsumerWidget {
                       Divider(height: 1, indent: 70, endIndent: 16),
                       ProfileTile(
                         icon: Icons.logout,
-                        title: 'Logout',
+                        title: _isLoggingOut ? 'Logging out...' : 'Logout',
                         danger: true,
-                        onTap: () => _confirmLogout(context, ref),
+                        onTap: _isLoggingOut ? null : () => _confirmLogout(context, ref),
                       ),
                     ],
                   ),
