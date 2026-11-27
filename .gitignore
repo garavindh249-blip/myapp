@@ -10,3 +10,5 @@ lib_backup_before_polish/
 .flutter-plugins-dependencies
 .packages
 node_modules/
+.vercel
+.env*
