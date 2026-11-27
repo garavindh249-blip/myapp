@@ -179,6 +179,36 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ),
     ];
 
+    final railDestinations = <NavigationRailDestination>[
+      NavigationRailDestination(
+        icon: Icon(Icons.explore_outlined),
+        selectedIcon: Icon(Icons.explore),
+        label: Text('Explore'),
+      ),
+      if (isOwner)
+        NavigationRailDestination(
+          icon: _messagesIcon(Icons.inbox_outlined, unseenRequests),
+          selectedIcon: _messagesIcon(Icons.inbox, unseenRequests),
+          label: Text('Requests'),
+        )
+      else
+        NavigationRailDestination(
+          icon: Icon(Icons.edit_note_outlined),
+          selectedIcon: Icon(Icons.edit_note),
+          label: Text('Request'),
+        ),
+      NavigationRailDestination(
+        icon: _messagesIcon(Icons.chat_bubble_outline, unread),
+        selectedIcon: _messagesIcon(Icons.chat_bubble, unread),
+        label: Text('Messages'),
+      ),
+      NavigationRailDestination(
+        icon: Icon(Icons.person_outline),
+        selectedIcon: Icon(Icons.person),
+        label: Text('Profile'),
+      ),
+    ];
+
     final navigationBar = NavigationBar(
       selectedIndex: _index,
       onDestinationSelected: _selectTab,
@@ -199,6 +229,40 @@ class _HomeShellState extends ConsumerState<HomeShell>
               ),
             ),
           );
+
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktopOrTablet = screenWidth >= 768;
+
+    if (isDesktopOrTablet) {
+      return PopScope(
+        canPop: _index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          _showFirstTab();
+        },
+        child: Scaffold(
+          body: Row(
+            children: [
+              NavigationRail(
+                selectedIndex: _index,
+                onDestinationSelected: _selectTab,
+                labelType: NavigationRailLabelType.all,
+                destinations: railDestinations,
+              ),
+              const VerticalDivider(thickness: 1, width: 1),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1600),
+                    child: IndexedStack(index: _index, children: _tabs),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return PopScope(
       // Android system back must walk UP the tab hierarchy before it leaves

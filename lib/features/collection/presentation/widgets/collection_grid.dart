@@ -41,9 +41,13 @@ class CollectionGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final crossAxisCount = width >= 1100
+        final crossAxisCount = width >= 1600
+            ? 6
+            : width >= 1350
+            ? 5
+            : width >= 1050
             ? 4
-            : width >= 760
+            : width >= 700
             ? 3
             : 2;
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);

@@ -335,24 +335,30 @@ class _PhotoGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: 12),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-      ),
-      itemCount: photos.length,
-      itemBuilder: (context, index) {
-        final message = photos[index];
-        return GestureDetector(
-          onTap: () => _openImage(context, message),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: ChatMediaImage(chatId: chatId, media: message.media!),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final crossAxisCount = w >= 1200 ? 6 : w >= 900 ? 5 : w >= 600 ? 4 : 3;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 4,
+            mainAxisSpacing: 4,
           ),
+          itemCount: photos.length,
+          itemBuilder: (context, index) {
+            final message = photos[index];
+            return GestureDetector(
+              onTap: () => _openImage(context, message),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: ChatMediaImage(chatId: chatId, media: message.media!),
+              ),
+            );
+          },
         );
       },
     );
